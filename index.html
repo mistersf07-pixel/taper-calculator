@@ -105,6 +105,7 @@ body:not([data-rx=fiber]) .rx-fiber,body:not([data-rx=na]) .rx-na,body:not([data
 .fig{position:relative;min-height:330px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 #figT{min-height:410px}
+#figC{min-height:300px}
 .cap{font-size:14px;color:var(--mute);padding:8px 14px 10px;border-top:1px solid var(--rule);margin:0}
 svg text{font:13px "IBM Plex Sans",system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 svg .lbl{fill:var(--ink);font-weight:500}
@@ -199,7 +200,7 @@ code{overflow-wrap:anywhere}
 @media (max-width:1100px){.calc .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:980px){.calc,.pull{grid-template-columns:minmax(0,1fr)}.calc .res{order:-1}.calc .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.bar{display:flex;position:sticky;top:0;z-index:5;gap:14px;flex-wrap:wrap;justify-content:space-between;padding:8px max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums}.bar b{color:var(--cr)}}
 @media (max-width:760px){.calc .kpis,.kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.k3 .k:last-child{grid-column:1/-1}}
-@media (max-width:600px){.bar{font-size:13px;gap:10px}fieldset{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fig{min-height:250px}#figT{min-height:350px}.two .fig{min-height:340px}.pull .fig{min-height:280px}table{font-size:13px}th,td{padding:6px 6px}.seg span{font-size:13px;padding:6px 6px}}
+@media (max-width:600px){.bar{font-size:13px;gap:10px}fieldset{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fig{min-height:250px}#figT{min-height:350px}#figC{min-height:260px}.two .fig{min-height:340px}.pull .fig{min-height:280px}table{font-size:13px}th,td{padding:6px 6px}.seg span{font-size:13px;padding:6px 6px}}
 </style>
 </head>
 <body data-rig="brush" data-rx="air" data-lam="off" data-lmode="one">
@@ -324,6 +325,10 @@ code{overflow-wrap:anywhere}
       <div class="k"><span class="kl">До приёмника</span><b id="kT">—</b><span class="ks" id="kTs"></span></div>
       <div class="k"><span class="kl">Мин. длина перехода</span><b id="kL">—</b><span class="ks" id="kLs"></span></div>
       <div class="k"><span class="kl">Выбранный переход</span><b id="kLt">—</b><span class="ks" id="kLts"></span></div>
+    </div>
+    <div class="figbox">
+      <div class="fig" id="figC"><svg id="svgC" role="img" aria-label="Конусы света на входе и выходе в настоящем масштабе"></svg></div>
+      <p class="cap" id="capC"></p>
     </div>
     <div class="state" id="state"></div>
     <ul class="msgs" id="msgs"></ul>
@@ -1083,6 +1088,94 @@ function drawTaper(s, st) {
     + (sp ? ' Приварено: стекло Ø' + F(sp.D, 0) + (sp.dc > 0 ? ', сердцевина Ø' + F(sp.dc, 0) + ' мкм, NA ' + F(sp.na, 2) : ' мкм без сердцевины') + ', ' + coatName(sp.nc) + ', ' + F(sp.L, dec(sp.L)) + ' мм.' : '');
 }
 
+// ---------- light cones only: true angles, true face sizes, schematic taper between ----------
+function drawCones(s, st) {
+  const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
+  const narrow = W < 560;
+  const m = { t: 46, b: 30 }, ph = H - m.t - m.b, cy = m.t + ph / 2;
+  const Wz = Math.round(W * (narrow ? 0.29 : 0.31)), xA = Wz, xB = W - Wz;
+  const zs = st.nodes.zs, rs = st.nodes.rs, Zt = zs[zs.length - 1];
+  const sp = st.splice, coated = sp && sp.nc > 1.0001;
+  const rIn = rs[0], rOutT = rs[rs.length - 1], rFace = sp ? sp.R : rOutT;
+  const rmax = Math.max(Math.max.apply(null, rs), sp ? sp.R * (coated ? 1.32 : 1) : 0, st.spotR);
+  const sy = ph * 0.17 / rmax;                       // px per mm, the same across and along in the light zones
+  const wT = (xB - xA) * (sp ? 0.66 : 1), xS = xA + wT;
+  const X = z => xA + z / Zt * wT, Y = y => cy - y * sy;
+  const f1 = v => (+v).toFixed(1), pts = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
+  const deg = na => Math.asin(Math.min(Math.max(na, 0), 1)) * 180 / Math.PI;
+  const tanNA = na => Math.tan(Math.asin(Math.min(Math.max(na, 0), 0.999)));
+  const lcol = st.col0 || 'var(--cr)', sty = c => c ? ' style="stroke:' + c + '"' : '';
+  const stop = (o, a) => '<stop offset="' + o + '" style="stop-color:' + lcol + ';stop-opacity:' + a + '"/>';
+  let h = '<defs><clipPath id="cClip"><rect x="0" y="' + (m.t - 6) + '" width="' + W + '" height="' + (ph + 12) + '"/></clipPath>'
+    + '<linearGradient id="cIn" x1="0" x2="1" y1="0" y2="0">' + stop(0, 0.03) + stop(1, 0.34) + '</linearGradient>'
+    + '<linearGradient id="cOut" x1="0" x2="1" y1="0" y2="0">' + stop(0, 0.24) + stop(1, 0.02) + '</linearGradient>'
+    + '<linearGradient id="cOutC" x1="0" x2="1" y1="0" y2="0">' + stop(0, 0.4) + stop(1, 0.05) + '</linearGradient></defs>';
+  h += '<line class="axis" x1="0" x2="' + W + '" y1="' + f1(cy) + '" y2="' + f1(cy) + '"/>';
+  h += '<g clip-path="url(#cClip)">';
+  // incoming light
+  const tIn = tanNA(st.NAin), hs = st.spotR * sy;
+  h += '<polygon fill="url(#cIn)" points="' + pts([[xA, cy - hs], [0, cy - hs - xA * tIn], [0, cy + hs + xA * tIn], [xA, cy + hs]]) + '"/>';
+  for (const k of [-1, 1]) h += '<line class="cenvc"' + sty(lcol) + ' x1="' + xA + '" y1="' + f1(cy + k * hs) + '" x2="0" y2="' + f1(cy + k * (hs + xA * tIn)) + '"/>';
+  for (const f of [-0.5, 0, 0.5]) { const t = Math.tan(Math.asin(Math.min(st.NAin, 0.999) * f)); h += '<line class="cray"' + sty(lcol) + ' x1="' + xA + '" y1="' + f1(cy) + '" x2="0" y2="' + f1(cy + xA * t) + '"/>'; }
+  // outgoing light
+  const wO = W - xB, env = (na, r, grad, cls, extra) => {
+    const t = tanNA(na), hh = r * sy;
+    let g = grad ? '<polygon fill="url(#' + grad + ')" points="' + pts([[xB, cy - hh], [W, cy - hh - wO * t], [W, cy + hh + wO * t], [xB, cy + hh]]) + '"/>' : '';
+    return g + [-1, 1].map(k => '<line class="' + cls + '"' + (extra || '') + ' x1="' + xB + '" y1="' + f1(cy + k * hh) + '" x2="' + W + '" y2="' + f1(cy + k * (hh + wO * t)) + '"/>').join('');
+  };
+  const coreDiff = st.nCoreOut > 0 && st.rCoreOut > 0 && st.nCoreOut < st.nOutShow - 0.002;
+  if (st.nOutShow > 0) h += env(st.nOutShow, rFace, 'cOut', coreDiff ? 'cenv' : 'cenvc', sty(lcol));
+  if (coreDiff) h += env(st.nCoreOut, st.rCoreOut, 'cOutC', 'cenvc', sty(lcol));
+  if (st.nOutShow > 0) for (const f of [-0.5, 0, 0.5]) { const t = Math.tan(Math.asin(Math.min(st.nOutShow, 0.999) * f)); h += '<line class="cray"' + sty(lcol) + ' x1="' + xB + '" y1="' + f1(cy) + '" x2="' + W + '" y2="' + f1(cy - wO * t) + '"/>'; }
+  if (st.nIdeal > 0) h += env(st.nIdeal, rFace, null, 'cideal');
+  if (st.nAcc > 0) h += env(st.nAcc, rFace, null, 'cacc');
+  h += '</g>';
+  // angle marks at the upper edge of each face
+  const arc = (x0, y0, dir, na, r) => {
+    const th = Math.asin(Math.min(na, 0.999)); if (th < 0.01) return '';
+    const x2 = x0 + dir * r * Math.cos(th), y2 = y0 - r * Math.sin(th);
+    return '<line class="axis" x1="' + f1(x0) + '" x2="' + f1(x0 + dir * (r + 14)) + '" y1="' + f1(y0) + '" y2="' + f1(y0) + '"/>'
+      + '<path class="carc" d="M' + f1(x0 + dir * r) + ',' + f1(y0) + ' A' + r + ',' + r + ' 0 0 ' + (dir > 0 ? 0 : 1) + ' ' + f1(x2) + ',' + f1(y2) + '"/>';
+  };
+  const rA = Math.min(46, Wz * 0.4);
+  h += arc(xA, cy - hs, -1, st.NAin, rA) + arc(xB, cy - rFace * sy, 1, Math.min(st.nOutShow, 0.999), rA);
+  // schematic miniature: taper (and spliced fibre), diameters to scale, length not
+  const poly = k => zs.map((z, i) => f1(X(z)) + ',' + f1(Y(rs[i] * k))).join(' ') + ' ' + zs.map((z, i) => f1(X(z)) + ',' + f1(Y(-rs[i] * k))).reverse().join(' ');
+  h += '<polygon class="glass" points="' + poly(1) + '"/>';
+  if (st.cf > 0) h += '<polygon class="coreP" points="' + poly(st.cf) + '"/>';
+  if (sp) {
+    const rect = (y0, y1, cls) => '<rect class="' + cls + '" x="' + f1(xS) + '" width="' + f1(xB - xS) + '" y="' + f1(Y(y1)) + '" height="' + f1(Y(y0) - Y(y1)) + '"/>';
+    if (coated) h += rect(sp.R, sp.R * 1.32, 'coat') + rect(-sp.R * 1.32, -sp.R, 'coat');
+    h += rect(-sp.R, sp.R, 'glass2');
+    if (sp.rc > 0) h += rect(-sp.rc, sp.rc, 'coreP2');
+    h += '<line class="splice" x1="' + f1(xS) + '" x2="' + f1(xS) + '" y1="' + f1(Y(rmax * 1.15)) + '" y2="' + f1(Y(-rmax * 1.15)) + '"/>';
+  }
+  h += '<line class="face" x1="' + xA + '" x2="' + xA + '" y1="' + f1(Y(rIn)) + '" y2="' + f1(Y(-rIn)) + '"/>';
+  h += '<line class="face" x1="' + xB + '" x2="' + xB + '" y1="' + f1(Y(rFace)) + '" y2="' + f1(Y(-rFace)) + '"/>';
+  // labels
+  const yb = Y(-rmax * (coated ? 1.32 : 1)) + 18;
+  const mid = sp ? (xA + xS) / 2 : (xA + xB) / 2;
+  h += '<text x="' + f1(mid) + '" y="' + f1(yb) + '" text-anchor="middle">' + (narrow ? 'тейпер' : 'тейпер · длина схематично') + '</text>';
+  if (sp) h += '<text class="lbl" x="' + f1((xS + xB) / 2) + '" y="' + f1(yb) + '" text-anchor="middle">' + (narrow ? 'волокно' : 'приварено') + '</text>';
+  h += '<text class="lbl-pr" x="' + f1(xA) + '" y="' + f1(Y(-rIn) + 16) + '" text-anchor="middle">Ø' + F(rIn * 2000, 0) + '</text>';
+  h += '<text class="lbl-pr" x="' + f1(xB) + '" y="' + f1(Y(-rFace * (sp && coated ? 1.32 : 1)) + 16) + '" text-anchor="middle">Ø' + F(rFace * 2000, 0) + '</text>';
+  const L1 = (narrow ? 'Вход' : 'Свет на входе') + ' · NA ' + F(st.NAin, 3) + ' · ' + F(deg(st.NAin), 1) + '°';
+  let L2 = 'пятно Ø' + F(st.spotR * 2000, 0) + ' мкм' + (st.lamTxt ? ' · ' + st.lamTxt : '');
+  const R1 = (sp ? (narrow ? 'Из волокна' : 'Из приваренного волокна') : 'Выход') + ' · NA ' + F(st.nOutShow, 3) + ' · ' + (st.nOutShow > 1 ? '90' : F(deg(st.nOutShow), 1)) + '°';
+  let R2 = st.nOutShow > 1 ? 'часть света не выйдет в воздух' : coreDiff ? 'из сердцевины · NA ' + F(st.nCoreOut, 3) + ' · ' + F(deg(st.nCoreOut), 1) + '°' : '';
+  if ((L2.length + R2.length) * 6.6 + 24 > W) { L2 = 'Ø' + F(st.spotR * 2000, 0) + ' мкм' + (st.lamTxt ? ' · ' + st.lamTxt : ''); if (R2.indexOf('из сердцевины') === 0) R2 = 'сердцевина ' + F(st.nCoreOut, 3); }
+  if ((L2.length + R2.length) * 6.6 + 24 > W) R2 = '';
+  h += '<text class="lbl" x="4" y="17">' + esc(L1) + '</text><text x="4" y="35">' + esc(L2) + '</text>';
+  h += '<text class="lbl-cr" x="' + (W - 4) + '" y="17" text-anchor="end">' + esc(R1) + '</text>' + (R2 ? '<text x="' + (W - 4) + '" y="35" text-anchor="end">' + esc(R2) + '</text>' : '');
+  // scale bar
+  const umPx = sy / 1000, target = Wz * 0.45 / umPx, mag = Math.pow(10, Math.floor(Math.log10(target))), nice = [5, 2, 1].map(k => k * mag).find(v => v <= target) || mag, bl = nice * umPx, ys = H - 10;
+  h += '<line class="sbar" x1="6" x2="' + f1(6 + bl) + '" y1="' + ys + '" y2="' + ys + '"/><line class="sbar" x1="6" x2="6" y1="' + (ys - 4) + '" y2="' + (ys + 4) + '"/><line class="sbar" x1="' + f1(6 + bl) + '" x2="' + f1(6 + bl) + '" y1="' + (ys - 4) + '" y2="' + (ys + 4) + '"/>';
+  h += '<text x="' + f1(12 + bl) + '" y="' + (ys + 4) + '">' + F(nice, nice < 1 ? 1 : 0) + ' мкм</text>';
+  s.innerHTML = h;
+  $('capC').textContent = 'Только свет: конусы в настоящем масштабе (отрезок внизу — ' + F(nice, nice < 1 ? 1 : 0) + ' мкм) и под настоящими углами в воздухе, θ = arcsin(NA). Торцы в том же масштабе; тейпер' + (sp ? ' и приваренное волокно' : '') + ' между ними — миниатюра: диаметры в масштабе, длина схематично. '
+    + 'Справа: заливка — свет с 99 % мощности' + (coreDiff ? ', плотная — свет из сердцевины' : '') + ', синий пунктир — предел яркости при плавном конусе' + (st.nAcc > 0 ? ', точки — приёмная NA ' + F(st.nAcc, 2) : '') + '.';
+}
+
 // ---------- NA vs length chart ----------
 function drawLen(s, st) {
   const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
@@ -1169,7 +1262,7 @@ function drawPull(s, st) {
   s.innerHTML = h;
 }
 
-bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull);
+bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull); bindFig('svgC', drawCones);
 
 // ---------- UI sync ----------
 function sync() {
@@ -1374,13 +1467,14 @@ function run() {
     const nCoreOut = viaFiber ? (splice.rc > 0 && sim.Tcore > 0.002 ? sim.NA99dc : 0) : (coreOut ? sim.NA99c : 0);
     const rCoreOut = viaFiber ? splice.rc : cf * (dir === 'down' ? d : D) / 2;
     const nIdeal = viaFiber ? sim.ref.NA99d : sim.ref.NA99;
-    setFig('svgT', {
+    const figData = {
       nodes: rp.nodes, rays: rp.rays, cols: lamOn ? rp.rays.map((r, j) => lc(j / 7)) : null, col0: lamOn ? lc(0.5) : null,
       splice, n, cf, hasCore, spotR: spotD / 2, NAin, nOutShow: isFinite(nOutShow) ? nOutShow : 0, nCoreOut: isFinite(nCoreOut) ? nCoreOut : 0, rCoreOut,
       nIdeal: isFinite(nIdeal) ? nIdeal : 0, nAcc: lens ? rx.naAll : 0,
       lamTxt: lamOn ? (lmode === 'range' && lamHi > lamLo ? F(lamLo, 0) + '–' + F(lamHi, 0) : F(lamHi, 0)) + ' нм' : '',
       dIn: dFace * 1000, dW: d * 1000, D: D * 1000, dir, Lw: LwE, fresh: true
-    });
+    };
+    setFig('svgT', figData); setFig('svgC', { ...figData });
   }
   // length chart
   setFig('svgL', { scan: fm.scan, ref: fm.scan[0].ref, tol, Lmin, Lt });
