@@ -81,6 +81,15 @@ svg .lbl-cr{fill:var(--cr);font-weight:600}
 .coat{fill:var(--coat);stroke:none}
 .splice{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 3;opacity:.7}
 .ray.clad{stroke:var(--warn)}
+.fig.cone{min-height:240px}
+.cs0{stop-color:var(--cr);stop-opacity:.04}
+.cs1{stop-color:var(--cr);stop-opacity:.45}
+.cray{stroke:var(--cr);stroke-width:1.2;opacity:.85}
+.cedge{fill:none;stroke:var(--cr);stroke-width:1.8}
+.cideal{fill:none;stroke:var(--pr);stroke-width:1.6;stroke-dasharray:6 4}
+.cacc{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:1.5 3.5}
+.carc{fill:none;stroke:var(--mute);stroke-width:1}
+.face{stroke:var(--pr);stroke-width:2}
 .axis{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 5;opacity:.6}
 .ray{fill:none;stroke:var(--cr);stroke-width:1.5;stroke-linejoin:round;opacity:.9}
 .ray.lost{stroke-dasharray:4 3;opacity:.75}
@@ -247,6 +256,10 @@ code{overflow-wrap:anywhere}
       <div class="k"><span class="kl">До приёмника</span><b id="kT">—</b><span class="ks" id="kTs"></span></div>
       <div class="k"><span class="kl">Мин. длина перехода</span><b id="kL">—</b><span class="ks" id="kLs"></span></div>
       <div class="k"><span class="kl">Выбранный переход</span><b id="kLt">—</b><span class="ks" id="kLts"></span></div>
+    </div>
+    <div class="figbox">
+      <div class="fig cone" id="figC"><svg id="svgC" role="img" aria-label="Световые конусы на входе и выходе"></svg></div>
+      <p class="cap" id="capC"></p>
     </div>
     <div class="state" id="state"></div>
     <ul class="msgs" id="msgs"></ul>
@@ -453,6 +466,15 @@ const TP = (() => {
     return [rr * Math.cos(ph), rr * Math.sin(ph), 0, sx, sy, Math.sqrt(1 - sx * sx - sy * sy)];
   }
 
+  // weighted percentile of [value, weight] pairs
+  function wpct(pairs, p) {
+    const a = pairs.filter(q => q[1] > 0).sort((x, y) => x[0] - y[0]);
+    const tot = a.reduce((t, q) => t + q[1], 0);
+    if (!(tot > 0)) return NaN;
+    let c = 0;
+    for (const q of a) { c += q[1]; if (c >= p * tot - 1e-12) return q[0]; }
+    return a[a.length - 1][0];
+  }
   function pct(sorted, p) {
     if (!sorted.length) return NaN;
     const x = p * (sorted.length - 1), i = Math.floor(x), f = x - i;
@@ -515,6 +537,7 @@ const TP = (() => {
     const rand = rng(seed || 12345);
     const outS = [];
     let lost = 0, back = 0, bsum = 0, acc = 0, accRef = 0, accCore = 0;
+    const dl = [], rl = [];
     const inS = [];
     const id0 = ideal(o), rgOut = rs[rs.length - 1];
     const fCore = o.rx && o.rx.rCore > 0 ? Math.min(1, (o.rx.rCore / rgOut) ** 2) : 0;
@@ -523,9 +546,9 @@ const TP = (() => {
       const ray = launch(o, rs[0], rand);
       const sIn = Math.hypot(ray[3], ray[4]) * o.n;
       inS.push(sIn);
-      if (sIn <= id0.clipIn) accRef += accepts(o.rx, sIn * id0.scale, fCore, fGlass);
+      if (sIn <= id0.clipIn) { const w = accepts(o.rx, sIn * id0.scale, fCore, fGlass); accRef += w; rl.push([sIn * id0.scale, w]); }
       const res = trace(nd.zs, rs, ray, cmax, null);
-      if (res.st === 'out') { outS.push(res.s * o.n); bsum += res.b; const a = accepts(o.rx, res.s * o.n, fCore, fGlass); acc += a; if (a > 0) accCore += coreShare(o.rx, res.s * o.n, fCore); }
+      if (res.st === 'out') { outS.push(res.s * o.n); bsum += res.b; const a = accepts(o.rx, res.s * o.n, fCore, fGlass); acc += a; dl.push([res.s * o.n, a]); if (a > 0) accCore += coreShare(o.rx, res.s * o.n, fCore); }
       else if (res.st === 'back') back++;
       else lost++;
     }
@@ -534,9 +557,9 @@ const TP = (() => {
     // ideal (adiabatic) reference from the same launched rays
     const id = ideal(o);
     const surv = inS.filter(v => v <= id.clipIn).map(v => v * id.scale).sort((a, b) => a - b);
-    const ref = { T: surv.length / nrays, Td: accRef / nrays, NA95: pct(surv, 0.95), NA99: pct(surv, 0.99), NAmax: surv[surv.length - 1] };
+    const ref = { T: surv.length / nrays, Td: accRef / nrays, NA99d: wpct(rl, 0.99), NA95: pct(surv, 0.95), NA99: pct(surv, 0.99), NAmax: surv[surv.length - 1] };
     return {
-      Lt, T, Td: acc / nrays, Tcore: accCore / nrays, lost: lost / nrays, back: back / nrays,
+      Lt, T, Td: acc / nrays, Tcore: accCore / nrays, NA99d: wpct(dl, 0.99), lost: lost / nrays, back: back / nrays,
       NA95: pct(outS, 0.95), NA99: pct(outS, 0.99), NAmax: outS[outS.length - 1],
       trapped: outS.filter(v => v > 1).length / nrays, ref, fCore, fGlass,
       bounces: outS.length ? bsum / outS.length : 0,
@@ -966,7 +989,64 @@ function drawPull(s, st) {
   s.innerHTML = h;
 }
 
-bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull);
+// ---------- light cones at true angles ----------
+function drawCones(s, st) {
+  const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
+  const narrow = W < 520, gap = narrow ? 10 : 24, pw = (W - gap) / 2, top = 50, bot = 12;
+  const ph = H - top - bot, cy = top + ph / 2, maxHalf = ph / 2 - 2, fr = Math.min(20, ph * 0.14);
+  const deg = na => Math.asin(Math.min(Math.max(na, 0), 1)) * 180 / Math.PI;
+  let h = '<defs><linearGradient id="cgIn" x1="0" x2="1" y1="0" y2="0"><stop offset="0" class="cs0"/><stop offset="1" class="cs1"/></linearGradient>'
+    + '<linearGradient id="cgOut" x1="0" x2="1" y1="0" y2="0"><stop offset="0" class="cs1"/><stop offset="1" class="cs0"/></linearGradient></defs>';
+  const fiber = (xa, xb, cf) => {
+    let f = '<rect class="glass" x="' + xa + '" y="' + (cy - fr) + '" width="' + (xb - xa) + '" height="' + (2 * fr) + '"/>';
+    if (cf > 0 && cf < 1) f += '<rect class="coreP" x="' + xa + '" y="' + (cy - fr * cf) + '" width="' + (xb - xa) + '" height="' + (2 * fr * cf) + '"/>';
+    return f;
+  };
+  // fan of light from apex (dir +1 to the right, -1 to the left), radius limited to the panel
+  const reach = (na, Lmax) => { const th = Math.asin(Math.min(na, 1)); return Math.min(Lmax, maxHalf / Math.max(Math.sin(th), 1e-6)); };
+  const fan = (ax, dir, na, R, grad) => {
+    const th = Math.asin(Math.min(na, 1)), ex = ax + dir * R * Math.cos(th), ey = R * Math.sin(th);
+    let f = '<path fill="url(#' + grad + ')" d="M' + ax + ',' + cy + ' L' + ex.toFixed(1) + ',' + (cy - ey).toFixed(1)
+      + ' A' + R.toFixed(1) + ',' + R.toFixed(1) + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + ex.toFixed(1) + ',' + (cy + ey).toFixed(1) + ' Z"/>';
+    for (const k of [-1, -0.5, 0, 0.5, 1]) {
+      const a = th * k;
+      f += '<line class="' + (Math.abs(k) === 1 ? 'cedge' : 'cray') + '" x1="' + ax + '" y1="' + cy + '" x2="' + (ax + dir * R * Math.cos(a)).toFixed(1) + '" y2="' + (cy - R * Math.sin(a)).toFixed(1) + '"/>';
+    }
+    return f;
+  };
+  const outline = (ax, dir, na, R, cls) => {
+    const th = Math.asin(Math.min(na, 1)), Rr = Math.min(R * 1.06, maxHalf / Math.max(Math.sin(th), 1e-6));
+    return [-1, 1].map(k => '<line class="' + cls + '" x1="' + ax + '" y1="' + cy + '" x2="' + (ax + dir * Rr * Math.cos(th)).toFixed(1) + '" y2="' + (cy - k * Rr * Math.sin(th)).toFixed(1) + '"/>').join('');
+  };
+  const arc = (ax, dir, na) => {
+    const th = Math.asin(Math.min(na, 1)); if (th < 0.05) return '';
+    const r = 30, x2 = ax + dir * r * Math.cos(th), y2 = cy - r * Math.sin(th);
+    return '<path class="carc" d="M' + (ax + dir * r) + ',' + cy + ' A' + r + ',' + r + ' 0 0 ' + (dir > 0 ? 0 : 1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1) + '"/>';
+  };
+  // input panel: light converges onto the face from the left
+  const xf = pw * 0.68;
+  h += fiber(xf, pw, st.inCf) + '<line class="face" x1="' + xf + '" x2="' + xf + '" y1="' + (cy - fr) + '" y2="' + (cy + fr) + '"/>';
+  const Rin = reach(st.nIn, xf - 6);
+  h += fan(xf, -1, st.nIn, Rin, 'cgIn') + arc(xf, -1, st.nIn);
+  // output panel: light leaves the face to the right
+  const x1 = pw + gap, xo = x1 + pw * 0.32;
+  h += fiber(x1, xo, st.outCf) + '<line class="face" x1="' + xo + '" x2="' + xo + '" y1="' + (cy - fr) + '" y2="' + (cy + fr) + '"/>';
+  const Rout = reach(Math.max(st.nOut, st.nIdeal || 0, st.nAcc || 0), x1 + pw - 6 - xo);
+  h += fan(xo, 1, st.nOut, Rout, 'cgOut') + arc(xo, 1, st.nOut);
+  if (st.nIdeal > 0) h += outline(xo, 1, st.nIdeal, Rout, 'cideal');
+  if (st.nAcc > 0) h += outline(xo, 1, st.nAcc, Rout, 'cacc');
+  // face diameters under the stubs
+  h += '<text x="' + ((xf + pw) / 2).toFixed(1) + '" y="' + (cy + fr + 18) + '" text-anchor="middle">Ø' + F(st.inD, 0) + '</text>';
+  h += '<text x="' + ((x1 + xo) / 2).toFixed(1) + '" y="' + (cy + fr + 18) + '" text-anchor="middle">Ø' + F(st.outD, 0) + '</text>';
+  // labels
+  h += '<text class="lbl" x="4" y="17">' + esc(st.inTitle) + '</text>';
+  h += '<text x="4" y="37">NA ' + F(st.nIn, 3) + ' · θ ' + F(deg(st.nIn), 1) + '°</text>';
+  h += '<text class="lbl" x="' + x1 + '" y="17">' + esc(st.outTitle) + '</text>';
+  h += '<text class="lbl-cr" x="' + x1 + '" y="37">NA ' + F(st.nOutShow, 3) + ' · θ ' + (st.nOutShow > 1 ? '90' : F(deg(st.nOutShow), 1)) + '°' + (st.nOutShow > 1 && !narrow ? ' · часть не выйдет в воздух' : '') + '</text>';
+  s.innerHTML = h;
+}
+
+bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull); bindFig('svgC', drawCones);
 
 // ---------- UI sync ----------
 function sync() {
@@ -1102,6 +1182,24 @@ function run() {
   const dIn = dir === 'up' ? d : D, dOut = dir === 'down' ? d : D;
   setFig('svgT', { nodes: rp.nodes, rays: rp.rays.map(r => ({ path: r.path, st: r.st, x: r.x, dx: r.dx })), splice, n, gfrac, cf: dc > 0 && dc < D ? dc / D : 0, NAin, NAout: sim.NA99, dIn: dIn * 1000, dOut: dOut * 1000, dW: d * 1000, D: D * 1000, dir, Lw: LwE, fresh: true });
 
+  // light cones
+  {
+    const viaFiber = !!splice, lens = rxT === 'na';
+    const nOutShow = viaFiber ? sim.NA99d : sim.NA99;
+    const nOut = viaFiber ? sim.NA99d : lens ? Math.min(sim.NA99, 1) : sim.NA99d;
+    const nIdeal = viaFiber ? sim.ref.NA99d : sim.ref.NA99;
+    const nAcc = lens ? rx.naAll : 0;
+    setFig('svgC', {
+      nIn: NAin, nOut: isFinite(nOut) ? nOut : 0, nOutShow: isFinite(nOutShow) ? nOutShow : 0, nIdeal: isFinite(nIdeal) ? nIdeal : 0, nAcc,
+      inCf: g === 'core' || (dc > 0 && dc < D) ? dc / D : 0,
+      outCf: viaFiber ? (splice.rc > 0 ? splice.rc / splice.R : 0) : (dc > 0 && dc < D ? dc / D : 0),
+      inD: (dir === 'up' ? d : D) * 1000, outD: viaFiber ? splice.D : (dir === 'down' ? d : D) * 1000,
+      inTitle: 'Вход в тейпер', outTitle: viaFiber ? 'Выход из приваренного волокна' : 'Выход из тейпера'
+    });
+    $('capC').textContent = 'Углы в настоящем масштабе, в воздухе: θ = arcsin(NA), показана NA с 99 % мощности. Пунктир — предел яркости при плавном конусе (NA ' + F(Math.min(nIdeal, 9), 3) + ')'
+      + (lens ? ', точки — приёмная NA ' + F(nAcc, 2) : '') + (viaFiber ? '. Справа — свет, который приваренное волокно приняло и вывело с торца.' : '.')
+      + (nOutShow > 1 ? ' NA в стекле больше 1: такой свет не выходит из плоского торца в воздух.' : '');
+  }
   // length chart
   setFig('svgL', { scan: fm.scan, ref: fm.scan[0].ref, tol, Lmin, Lt });
   $('lenTxt').innerHTML = 'Для этих параметров угол лучей в толстой части θ = ' + F(th * 1000, 0) + ' мрад. Трассировка даёт минимальный переход <b>' + (isFinite(Lmin) ? F(Lmin, dec(Lmin)) + ' мм' : '—') + '</b>; аналитическая оценка для прямого конуса по самому крайнему лучу — ' + F(an.L, dec(an.L)) + ' мм (угол Ω ≤ ' + F(an.Omega * 1000, 1) + ' мрад). Длиннее — безопаснее, но растёт время вытяжки.';
