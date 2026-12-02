@@ -82,6 +82,17 @@ svg .lbl-cr{fill:var(--cr);font-weight:600}
 .splice{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 3;opacity:.7}
 .ray.clad{stroke:var(--warn)}
 .fig.cone{min-height:240px}
+body:not([data-lmode=one]) .l-one,body:not([data-lmode=range]) .l-range{display:none}
+.ro{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:14px;color:var(--mute)}
+.ro b{height:44px;display:flex;align-items:center;padding:0 10px;border:1px dashed var(--rule);border-radius:7px;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.srcbar{padding:10px 14px;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.5;display:grid;gap:6px}
+.srcbar .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.srcbar b{font-weight:600;white-space:nowrap}
+.srcbar .nw{white-space:nowrap}
+.sw{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid var(--rule)}
+.srcbar table{font-size:13px;width:auto}
+.srcbar th,.srcbar td{padding:3px 10px 3px 0;border:0;text-align:right;background:none;position:static}
+.srcbar th:first-child,.srcbar td:first-child{text-align:left}
 .cs0{stop-color:var(--cr);stop-opacity:.04}
 .cs1{stop-color:var(--cr);stop-opacity:.45}
 .cray{stroke:var(--cr);stroke-width:1.2;opacity:.85}
@@ -199,6 +210,32 @@ code{overflow-wrap:anywhere}
       <label>NA на входе<span class="in"><input id="na" inputmode="decimal" value="0.15"></span></label>
       <label>Заполнение NA
         <select id="src"><option value="top">равномерное</option><option value="gauss">гаусс, NA по 1/e²</option></select></label>
+      <label class="full">Источник
+        <select id="srcp">
+          <option value="">свои значения</option>
+          <option value="s|266">266 нм, УФ-лазер</option>
+          <option value="s|405">405 нм, фиолетовый диод</option>
+          <option value="s|450">450 нм, синий диод</option>
+          <option value="s|532">532 нм, зелёный лазер</option>
+          <option value="s|635">635 нм, красный диод</option>
+          <option value="s|808">808 нм, диод накачки</option>
+          <option value="s|915">915 нм, диод накачки</option>
+          <option value="s|976">976 нм, диод накачки</option>
+          <option value="s|1064">1064 нм, Yb/Nd-лазер</option>
+          <option value="s|1310">1310 нм</option>
+          <option value="r|400|700">видимый свет 400–700 нм</option>
+          <option value="r|400|1100">широкополосный 400–1100 нм</option>
+          <option value="r|200|400">УФ 200–400 нм</option>
+        </select></label>
+      <div class="seg full" role="radiogroup" aria-label="Длина волны">
+        <label><input type="radio" name="lmode" value="one" checked><span>Одна длина волны</span></label>
+        <label><input type="radio" name="lmode" value="range"><span>Диапазон</span></label>
+      </div>
+      <label class="l-one">Длина волны λ<span class="in"><input id="lam" inputmode="decimal" value="976"><i>нм</i></span></label>
+      <div class="ro l-one"><span>n кварца при λ</span><b id="nLam">—</b></div>
+      <label class="l-range">λ от<span class="in"><input id="lam1" inputmode="decimal" value="400"><i>нм</i></span></label>
+      <label class="l-range">λ до<span class="in"><input id="lam2" inputmode="decimal" value="1100"><i>нм</i></span></label>
+      <p class="hint full" id="lamHint"></p>
     </fieldset>
     <fieldset>
       <legend>Что держит свет</legend>
@@ -212,6 +249,7 @@ code{overflow-wrap:anywhere}
       <label>n покрытия<span class="in"><input id="next" inputmode="decimal" value="1.000"></span></label>
       <label class="g-core">NA сердцевины<span class="in"><input id="nac" inputmode="decimal" value="0.22"></span></label>
       <label class="g-core">NA оболочки<span class="in"><input id="tcna" inputmode="decimal" value=""></span></label>
+      <label class="full chk"><input type="checkbox" id="nauto" checked> n стекла по длине волны (кварц)</label>
       <p class="hint full" id="ngHint"></p>
     </fieldset>
     <fieldset>
@@ -248,6 +286,7 @@ code{overflow-wrap:anywhere}
 
   <div class="res">
     <div class="figbox">
+      <div class="srcbar" id="srcBar"></div>
       <div class="fig" id="figT"><svg id="svgT" role="img" aria-label="Профиль тейпера и ход лучей"></svg></div>
       <p class="cap" id="capT"></p>
     </div>
@@ -327,6 +366,7 @@ code{overflow-wrap:anywhere}
       <li>Отражающая оболочка: <code>n_обол = √(n_серд² − NA_серд²)</code>, а NA оболочки по покрытию <code>NA_обол = √(n_обол² − n_покр²)</code> — так задаётся «cladding NA» в паспортах волокон с двойной оболочкой.</li>
       <li>NA волновода: для стекла в среде <code>NA_в = √(n² − n_среды²)</code>, для сердцевины — её NA. Без потерь, пока <code>NA_вх · D/d ≤ NA_в</code>, то есть <code>d ≥ D · NA_вх / NA_в</code>.</li>
       <li>Если NA внутри стекла больше 1, такие лучи не выйдут из плоского торца в воздух: нужен вывод в иммерсию или сварка.</li>
+      <li>Длина волны: n кварца считается по формуле Селлмейера (Malitson, 1965), от 1,5505 на 200 нм до 1,4446 на 1500 нм; n покрытий и NA сердцевины считаются постоянными. Для диапазона расчёт идёт на длинной волне — там меньше n и NA волновода. Число мод: V = π·d·NA/λ, M ≈ V²/2; при V &lt; 10 лучевая модель приблизительна, при V &lt; 2,405 волокно одномодовое.</li>
       <li>Типовые покрытия, n около 1 мкм: фторакрилат ≈ 1,36; низкоиндексный акрилат 1,375 (NA 0,46); силикон ≈ 1,41; стандартный акрилат ≈ 1,48 и полиимид ≈ 1,7. У последних двух n выше, чем у кварца, поэтому они снимают весь свет оболочки — держится только свет в сердцевине. Точное значение берите из паспорта своего покрытия и вписывайте в поле n.</li>
       <li>Приваренное волокно: на стыке теряется свет за краем его стекла. Дальше в сердцевине остаются лучи, попавшие в её площадь с NA ≤ NA сердцевины; остальной свет идёт по оболочке, если покрытие держит его (NA ≤ √(n² − n_покр²)), или снимается покрытием с n выше стекла. Торец в воздух принимает NA ≤ 1. «До приёмника» — доля входного света, которая пройдёт конус и будет принята.</li>
       <li>Длина приваренного отрезка нужна для картинки: в прямом волокне углы лучей не меняются, поэтому доли от неё не зависят. Изгибы, туннелирующие лучи и поглощение не учитываются.</li>
@@ -744,7 +784,29 @@ const TP = (() => {
     return { rows, T: t, fed: p.vf * t, drawn: z2 + p.Lt, vmax: p.vf * R * R };
   }
 
-  return { rng, accepts, spliceRay, profR, profZ, buildNodes, trace, simulate, ideal, findLmin, analyticLmin, rayPaths, brushProgram, brushPasses, drawProgram, interp, pct };
+  // Fused silica refractive index, Sellmeier (Malitson 1965), lambda in micrometres
+  function nSilica(l) {
+    const l2 = l * l;
+    return Math.sqrt(1 + 0.6961663 * l2 / (l2 - 0.0684043 ** 2) + 0.4079426 * l2 / (l2 - 0.1162414 ** 2) + 0.8974794 * l2 / (l2 - 9.896161 ** 2));
+  }
+  // Approximate colour of a wavelength (nm); UV violet, IR deep red
+  function lamColor(l) {
+    if (l < 380) return '#7b2cff';
+    if (l > 750) return '#b3122a';
+    let r = 0, g = 0, b = 0;
+    if (l < 440) { r = -(l - 440) / 60; b = 1; }
+    else if (l < 490) { g = (l - 440) / 50; b = 1; }
+    else if (l < 510) { g = 1; b = -(l - 510) / 20; }
+    else if (l < 580) { r = (l - 510) / 70; g = 1; }
+    else if (l < 645) { r = 1; g = -(l - 645) / 65; }
+    else r = 1;
+    const f = l < 420 ? 0.35 + 0.65 * (l - 380) / 40 : l > 700 ? 0.35 + 0.65 * (750 - l) / 50 : 1;
+    const dim = l > 540 && l < 610 ? 0.82 : 1;   // keep yellows readable on a light ground
+    const c = v => Math.round(255 * Math.pow(Math.max(v, 0) * f * dim, 0.8));
+    return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+  }
+
+  return { rng, nSilica, lamColor, accepts, spliceRay, profR, profZ, buildNodes, trace, simulate, ideal, findLmin, analyticLmin, rayPaths, brushProgram, brushPasses, drawProgram, interp, pct };
 })();
 
 
@@ -783,10 +845,10 @@ const RXP = [
   ['125|0|0|1.375', 'Бессердцевинное 125, низкоиндексный акрилат'],
   ['125|0|0|1.000', 'Бессердцевинное 125, без покрытия']];
 $('rxp').innerHTML = '<option value="">свои значения</option><option value="same">как исходное волокно</option>' + RXP.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
-const IDS = ['D', 'd', 'dc', 'na', 'n', 'next', 'nac', 'alpha', 'tol', 'Lw', 'kz', 'Lt', 'w', 've', 'vs', 'vf', 'src', 'med', 'shape', 'preset', 'rx', 'rxc', 'rxn', 'rdc', 'rnac', 'rna', 'rxp', 'rD', 'rL'];
-const RADIOS = ['dir', 'guide', 'rig', 'scan'];
-const snap = () => { const s = {}; IDS.forEach(i => s[i] = $(i).value); RADIOS.forEach(r => s['r_' + r] = rv(r)); s.c_auto = $('auto').checked; return s; };
-const apply = s => { IDS.forEach(i => { if (s[i] != null) $(i).value = s[i]; }); RADIOS.forEach(r => { if (s['r_' + r]) setR(r, s['r_' + r]); }); if (s.c_auto != null) $('auto').checked = s.c_auto; };
+const IDS = ['D', 'd', 'dc', 'na', 'n', 'next', 'nac', 'alpha', 'tol', 'Lw', 'kz', 'Lt', 'w', 've', 'vs', 'vf', 'src', 'med', 'shape', 'preset', 'rx', 'rxc', 'rxn', 'rdc', 'rnac', 'rna', 'rxp', 'rD', 'rL', 'lam', 'lam1', 'lam2', 'srcp'];
+const RADIOS = ['dir', 'guide', 'rig', 'scan', 'lmode'];
+const snap = () => { const s = {}; IDS.forEach(i => s[i] = $(i).value); RADIOS.forEach(r => s['r_' + r] = rv(r)); s.c_auto = $('auto').checked; s.c_nauto = $('nauto').checked; return s; };
+const apply = s => { IDS.forEach(i => { if (s[i] != null) $(i).value = s[i]; }); RADIOS.forEach(r => { if (s['r_' + r]) setR(r, s['r_' + r]); }); if (s.c_auto != null) $('auto').checked = s.c_auto; if (s.c_nauto != null) $('nauto').checked = s.c_nauto; };
 const DEFAULTS = snap();
 const KEY = 'taperCalc.v1';
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) apply(s); } catch (e) { }
@@ -864,13 +926,14 @@ function drawTaper(s, st) {
   }
   h += '<line class="axis" x1="' + X(0) + '" x2="' + X(Z) + '" y1="' + cy + '" y2="' + cy + '"/>';
   h += '<g class="' + (st.fresh ? 'anim' : '') + '">';
-  const pl = (pts, cls) => '<polyline pathLength="1" class="ray' + cls + '" points="' + pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '"/>';
-  for (const r of st.rays) {
-    h += pl(r.path, r.st !== 'out' ? ' lost' : '');
+  const pl = (pts, cls, col) => '<polyline pathLength="1" class="ray' + cls + '"' + (col && cls.indexOf('clad') < 0 ? ' style="stroke:' + col + '"' : '') + ' points="' + pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '"/>';
+  for (let j = 0; j < st.rays.length; j++) {
+    const r = st.rays[j], col = st.cols ? st.cols[j] : null;
+    h += pl(r.path, r.st !== 'out' ? ' lost' : '', col);
     if (r.st !== 'out') { lostPts.push(r.path[r.path.length - 1]); continue; }
     if (sp) {
       const c = TP.spliceRay(Zt, r.x, r.dx, st.n, { ...sp, L: Lsp });
-      h += pl(c.pts, c.st === 'lost' ? ' lost' : c.st === 'clad' && sp.rc > 0 ? ' clad' : '');
+      h += pl(c.pts, c.st === 'lost' ? ' lost' : c.st === 'clad' && sp.rc > 0 ? ' clad' : '', col);
       if (c.st === 'lost') lostPts.push(c.pts[c.pts.length - 1]);
     }
   }
@@ -900,7 +963,7 @@ function drawTaper(s, st) {
   }
   s.innerHTML = h;
   st.fresh = false;
-  $('capT').textContent = 'Стекло ' + F(st.D, 0) + ' → ' + F(st.dW, dec(st.dW)) + ' мкм' + (st.cf > 0 && st.cf < 1 ? ', сердцевина ' + F(st.D * st.cf, dec(st.D * st.cf)) + ' → ' + F(st.dW * st.cf, dec(st.dW * st.cf)) + ' мкм' + (st.gfrac < 1 ? '' : ' (бледная, свет держит всё стекло)') : '') + '. Меридиональные лучи; поперечный масштаб растянут примерно в ' + F(Math.max(sy / sx, 1), 0) + ' раз. Пунктир с кружком — потерянный луч.' + (sp ? ' Приварено: стекло Ø' + F(sp.D, 0) + (sp.dc > 0 ? ', сердцевина Ø' + F(sp.dc, 0) + ' мкм, NA ' + F(sp.na, 2) : ' мкм без сердцевины') + ', ' + coatName(sp.nc) + ', ' + F(sp.L, dec(sp.L)) + ' мм. Красные лучи идут в сердцевине, жёлтые — по оболочке.' : '');
+  $('capT').textContent = 'Стекло ' + F(st.D, 0) + ' → ' + F(st.dW, dec(st.dW)) + ' мкм' + (st.cf > 0 && st.cf < 1 ? ', сердцевина ' + F(st.D * st.cf, dec(st.D * st.cf)) + ' → ' + F(st.dW * st.cf, dec(st.dW * st.cf)) + ' мкм' + (st.gfrac < 1 ? '' : ' (бледная, свет держит всё стекло)') : '') + '. Меридиональные лучи; поперечный масштаб растянут примерно в ' + F(Math.max(sy / sx, 1), 0) + ' раз. Цвет лучей — длина волны. Пунктир с кружком — потерянный луч.' + (sp ? ' Приварено: стекло Ø' + F(sp.D, 0) + (sp.dc > 0 ? ', сердцевина Ø' + F(sp.dc, 0) + ' мкм, NA ' + F(sp.na, 2) : ' мкм без сердцевины') + ', ' + coatName(sp.nc) + ', ' + F(sp.L, dec(sp.L)) + ' мм. Красные лучи идут в сердцевине, жёлтые — по оболочке.' : '');
 }
 
 // ---------- NA vs length chart ----------
@@ -1051,7 +1114,8 @@ bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull);
 // ---------- UI sync ----------
 function sync() {
   const g = rv('guide'), rig = rv('rig');
-  document.body.dataset.guide = g; document.body.dataset.rig = rig; document.body.dataset.rx = $('rx').value;
+  document.body.dataset.guide = g; document.body.dataset.rig = rig; document.body.dataset.rx = $('rx').value; document.body.dataset.lmode = rv('lmode');
+  $('n').disabled = $('nauto').checked;
   const stat = rig === 'static';
   $('Lt').disabled = $('auto').checked || stat;
   $('kz').disabled = !$('auto').checked || stat;
@@ -1065,11 +1129,18 @@ const li = (cls, t) => '<li class="' + cls + '">' + t + '</li>';
 function run() {
   store();
   const g = rv('guide'), dir = rv('dir'), rig = rv('rig'), src = $('src').value;
-  const D = val('D') / 1000, d = val('d') / 1000, NAin = val('na'), n = val('n');
+  const D = val('D') / 1000, d = val('d') / 1000, NAin = val('na');
+  const lmode = rv('lmode'), nauto = $('nauto').checked;
+  const lamA = lmode === 'range' ? val('lam1') : val('lam'), lamB = lmode === 'range' ? val('lam2') : lamA;
+  const lamLo = Math.min(lamA, lamB), lamHi = Math.max(lamA, lamB);
+  const lamOk = lamLo >= 200 && lamHi <= 1500;
+  if (nauto && lamOk) $('n').value = TP.nSilica(lamHi / 1000).toFixed(4);
+  const n = val('n');
   const nx = val('next'), dc = val('dc') / 1000, nac = val('nac');
   let alpha = val('alpha'); const tol = val('tol') / 100, Lw = val('Lw'), kz = val('kz'), LtIn = val('Lt');
   const w = val('w'), ve = val('ve'), vs = val('vs'), vf = val('vf');
   const errs = [];
+  if (!(lamLo > 0) || !lamOk) errs.push('Длина волны должна быть от 200 до 1500 нм.');
   if (!(D > 0) || !(d > 0)) errs.push('Укажите диаметры D и d больше нуля.');
   else if (d >= D) errs.push('Диаметр перетяжки d должен быть меньше D.');
   if (!(NAin > 0)) errs.push('NA на входе должна быть больше нуля.');
@@ -1127,7 +1198,7 @@ function run() {
   if (errs.length) {
     $('msgs').innerHTML = errs.map(e => li('bad', esc(e))).join(''); $('state').textContent = '';
     ['kNA', 'kT', 'kL', 'kLt'].forEach(i => $(i).textContent = '—'); ['kNAs', 'kTs', 'kLs', 'kLts'].forEach(i => $(i).textContent = '');
-    $('bar').textContent = 'Исправьте ввод'; $('pmsgs').innerHTML = li('warn', 'Программа вытяжки появится после исправления ввода выше.'); clearPull();
+    $('bar').textContent = 'Исправьте ввод'; $('srcBar').textContent = 'Исправьте ввод в блоках слева.'; $('pmsgs').innerHTML = li('warn', 'Программа вытяжки появится после исправления ввода выше.'); clearPull();
     return;
   }
   const R = D / d;
@@ -1174,13 +1245,36 @@ function run() {
     else ms.push(li('', 'Переход ' + F(Lt, dec(Lt)) + ' мм работает: NA (99 %) превышает предел яркости на ' + F(Math.max(0, (sim.NA99 / sim.ref.NA99 - 1) * 100), 1) + ' % при допуске ' + F(tol * 100, 0) + ' %, до приёмника доходит ' + P(sim.Td) + '.'));
   } else ms.push(li('warn', 'До ' + F(fm.scan[fm.scan.length - 1].Lt, 0) + ' мм критерий не выполнился; длина взята по аналитической оценке.'));
   if (dir === 'up') ms.push(li('', 'Свет вводится в тонкий торец Ø' + F(d * 1000, 0) + ' мкм; NA уменьшается в ' + F(R, 2) + ' раза.'));
+  // light source: wavelength, silica index, V-number
+  {
+    const nAt = l => nauto ? TP.nSilica(l / 1000) : n;
+    const naGuide = l => g === 'core' ? nac : Math.sqrt(Math.max(nAt(l) ** 2 - nx * nx, 0));
+    const dThick = (g === 'core' ? dc : D) * 1e6, dThin = dThick * d / D;
+    const V = (dd, na, l) => Math.PI * dd * na / l;
+    const rowsL = lmode === 'range' && lamHi > lamLo ? [lamLo, (lamLo + lamHi) / 2, lamHi] : [lamHi];
+    const info = rowsL.map(l => { const na = naGuide(l), nl = nAt(l); return { l, nl, na, v1: V(dThick, na, l), v2: V(dThin, na, l), T: TP.ideal({ ...o, n: nl, NAg: na }).T }; });
+    const w = info[info.length - 1], M = v => Math.max(1, Math.round(v * v / 2)).toLocaleString('ru-RU');
+    const range = rowsL.length > 1;
+    const sw = range ? 'background:linear-gradient(90deg,' + [0, 0.25, 0.5, 0.75, 1].map(t => TP.lamColor(lamLo + (lamHi - lamLo) * t)).join(',') + ')' : 'background:' + TP.lamColor(lamHi);
+    let sb = '<div class="row"><span class="nw"><span class="sw" style="' + sw + '"></span><b>Источник</b></span><span class="nw">NA ' + F(NAin, 3) + (src === 'gauss' ? ' (1/e²)' : '') + '</span><span class="nw">λ ' + (range ? F(lamLo, 0) + '–' + F(lamHi, 0) : F(lamHi, 0)) + ' нм</span>'
+      + '<span class="nw">' + (nauto ? 'n кварца ' : 'n задан ') + F(w.nl, 4) + '</span><span class="nw">NA волновода ' + F(w.na, 3) + '</span></div>'
+      + '<div class="row"><span class="nw">V: ' + F(w.v1, 0) + ' → ' + F(w.v2, w.v2 < 10 ? 1 : 0) + ' в перетяжке</span><span class="nw">≈ ' + M(w.v2) + ' мод в перетяжке</span>' + (range ? '<span>Расчёт при ' + F(lamHi, 0) + ' нм — худший случай: меньше n и V</span>' : '') + '</div>';
+    if (range) sb += '<div class="scroll"><table><thead><tr><th>λ, нм</th><th>n</th><th>NA волн.</th><th>V толст.</th><th>V перетяжки</th><th>по яркости</th></tr></thead><tbody>'
+      + info.map(r => '<tr><td><span class="sw" style="background:' + TP.lamColor(r.l) + '"></span>' + F(r.l, 0) + '</td><td>' + F(r.nl, 4) + '</td><td>' + F(r.na, 3) + '</td><td>' + F(r.v1, 0) + '</td><td>' + F(r.v2, r.v2 < 10 ? 1 : 0) + '</td><td>' + P(r.T) + '</td></tr>').join('') + '</tbody></table></div>';
+    $('srcBar').innerHTML = sb;
+    $('nLam').textContent = F(TP.nSilica(lamHi / 1000), 4);
+    $('lamHint').textContent = range ? 'n кварца: ' + F(TP.nSilica(lamHi / 1000), 4) + ' при ' + F(lamHi, 0) + ' нм … ' + F(TP.nSilica(lamLo / 1000), 4) + ' при ' + F(lamLo, 0) + ' нм.' : '';
+    if (w.v2 < 2.405) ms.push(li('bad', 'В перетяжке V = ' + F(w.v2, 2) + ' < 2,405 на ' + F(lamHi, 0) + ' нм: волновод одномодовый, лучевая модель здесь не работает — нужен модовый расчёт (критерий адиабатичности Love).'));
+    else if (w.v2 < 10) ms.push(li('warn', 'В перетяжке всего около ' + M(w.v2) + ' мод (V = ' + F(w.v2, 1) + ' на ' + F(lamHi, 0) + ' нм): лучевая модель даёт только оценку.'));
+  }
   $('msgs').innerHTML = ms.join('');
   $('state').textContent = '';
+  updTcna(); updRcna();
 
   // picture
   const rp = TP.rayPaths(o, Lt, 8);
   const dIn = dir === 'up' ? d : D, dOut = dir === 'down' ? d : D;
-  setFig('svgT', { nodes: rp.nodes, rays: rp.rays.map(r => ({ path: r.path, st: r.st, x: r.x, dx: r.dx })), splice, n, gfrac, cf: dc > 0 && dc < D ? dc / D : 0, NAin, NAout: sim.NA99, dIn: dIn * 1000, dOut: dOut * 1000, dW: d * 1000, D: D * 1000, dir, Lw: LwE, fresh: true });
+  setFig('svgT', { nodes: rp.nodes, rays: rp.rays.map(r => ({ path: r.path, st: r.st, x: r.x, dx: r.dx })), cols: rp.rays.map((r, j) => TP.lamColor(lmode === 'range' ? lamLo + (lamHi - lamLo) * j / Math.max(rp.rays.length - 1, 1) : lamHi)), splice, n, gfrac, cf: dc > 0 && dc < D ? dc / D : 0, NAin, NAout: sim.NA99, dIn: dIn * 1000, dOut: dOut * 1000, dW: d * 1000, D: D * 1000, dir, Lw: LwE, fresh: true });
 
   // light cones
   {
@@ -1321,6 +1415,13 @@ $('preset').addEventListener('change', () => {
 $('shape').addEventListener('change', () => { if ($('shape').value !== 'c') $('alpha').value = $('shape').value; });
 $('alpha').addEventListener('input', () => { const v = val('alpha'); const opt = Array.from($('shape').options).find(o => o.value !== 'c' && Math.abs(+o.value - v) < 1e-9); $('shape').value = opt ? opt.value : 'c'; });
 ['D', 'dc', 'nac'].forEach(i => $(i).addEventListener('input', () => { $('preset').value = ''; }));
+$('srcp').addEventListener('change', () => {
+  const v = $('srcp').value; if (!v) return;
+  const p = v.split('|');
+  if (p[0] === 's') { setR('lmode', 'one'); $('lam').value = p[1]; } else { setR('lmode', 'range'); $('lam1').value = p[1]; $('lam2').value = p[2]; }
+  schedule();
+});
+['lam', 'lam1', 'lam2'].forEach(i => $(i).addEventListener('input', () => { $('srcp').value = ''; }));
 $('rxp').addEventListener('change', () => {
   const v = $('rxp').value; if (!v) return;
   if (v === 'same') { $('rD').value = $('D').value; $('rdc').value = $('dc').value; $('rnac').value = $('nac').value; }
