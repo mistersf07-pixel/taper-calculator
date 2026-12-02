@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор тейперов</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b4f8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Тейперы">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering calculator for a fibre lab
+   IDEA a plate from an optics lab notebook: the taper as a glass profile with traced rays
+   PICTURE live ray diagram of the taper (glass, core, rays), the output NA large beside it
+   COLOUR white, ink #10131a, prussian #0b4f8a for glass and controls, carmine #c1121f for rays and warnings
+   TYPE Literata for the title and big figures, IBM Plex Sans for controls and text
+   LAYOUT laptop: inputs left, picture and figures right; phone: sticky result bar, picture, figures, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#596070,#9ba3b2);--pr:light-dark(#0b4f8a,#7fb3ea);--cr:light-dark(#c1121f,#ff6b70);--glass:light-dark(#e3eef9,#132539);--core:light-dark(#c2d7ee,#1f3c5d);--rule:light-dark(#d8dde5,#2a303a);--panel:light-dark(#f4f7fb,#151a22);--warn:light-dark(#8a5300,#f0b44c);--warnbg:light-dark(#fff5e3,#2a2110);--badbg:light-dark(#fdecee,#2c1517);--okbg:light-dark(#eaf2fb,#13202f);--coat:light-dark(#eee2c2,#3a3221)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:Literata,Georgia,serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+p{margin:0 0 10px}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+.top{border-bottom:1px solid var(--rule);padding-bottom:18px}
+.top p{color:var(--mute);max-width:70ch;margin-top:10px}
+.calc{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px}
+fieldset{border:0;margin:0 0 14px;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+fieldset:last-child{margin-bottom:0}
+legend{font-weight:600;font-size:15px;padding:0;margin-bottom:8px}
+label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:14px;color:var(--mute)}
+.full{grid-column:1/-1}
+.in{display:flex;align-items:center;background:var(--bg);border:1px solid var(--rule);border-radius:7px;height:44px;padding-right:10px}
+.in:focus-within{outline:2px solid var(--pr);outline-offset:1px}
+.in.bad{border-color:var(--cr);box-shadow:inset 0 0 0 1px var(--cr)}
+.in input{flex:1;border:0;background:transparent;color:var(--ink);font:16px "IBM Plex Sans",system-ui,sans-serif;padding:0 10px;height:100%;outline:none;font-variant-numeric:tabular-nums;width:100%}
+.in input:disabled{color:var(--mute)}
+.in i{font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap}
+select{height:44px;border:1px solid var(--rule);border-radius:7px;background:var(--bg);color:var(--ink);font:16px "IBM Plex Sans",system-ui,sans-serif;padding:0 8px;width:100%}
+select:focus-visible{outline:2px solid var(--pr);outline-offset:1px}
+select:disabled{color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg label{flex:1 1 auto;flex-direction:row;position:relative;color:var(--ink);font-size:14px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:6px 10px;width:100%;cursor:pointer;border-left:1px solid var(--rule);line-height:1.2}
+.seg label:first-child span{border-left:0}
+.seg input:checked+span{background:var(--pr);color:var(--bg);font-weight:500}
+.seg input:focus-visible+span{outline:2px solid var(--pr);outline-offset:-4px}
+.seg span:hover{background:color-mix(in srgb,var(--pr) 10%,transparent)}
+.seg input:checked+span:hover{background:var(--pr)}
+.chk{flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;color:var(--ink);min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--pr)}
+.hint{font-size:14px;color:var(--mute);margin:0}
+body[data-guide=glass] .g-core,body[data-guide=core] .g-glass{display:none}
+body:not([data-rx=fiber]) .rx-fiber,body:not([data-rx=na]) .rx-na,body:not([data-rig=brush]) .r-brush,body:not([data-rig=draw]) .r-draw,body[data-rig=draw] .r-vel{display:none}
+.res{display:grid;gap:14px}
+.figbox{border:1px solid var(--rule);border-radius:10px;background:var(--bg);overflow:hidden}
+.fig{position:relative;min-height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:14px;color:var(--mute);padding:8px 14px 10px;border-top:1px solid var(--rule);margin:0}
+svg text{font:13px "IBM Plex Sans",system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .lbl{fill:var(--ink);font-weight:500}
+svg .lbl-pr{fill:var(--pr);font-weight:600}
+svg .lbl-cr{fill:var(--cr);font-weight:600}
+.glass{fill:var(--glass);stroke:var(--pr);stroke-width:1.4}
+.coreP{fill:var(--core);stroke:none}
+.coreP.faint{opacity:.45}
+.coat{fill:var(--coat);stroke:none}
+.splice{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 3;opacity:.7}
+.ray.clad{stroke:var(--warn)}
+.axis{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 5;opacity:.6}
+.ray{fill:none;stroke:var(--cr);stroke-width:1.5;stroke-linejoin:round;opacity:.9}
+.ray.lost{stroke-dasharray:4 3;opacity:.75}
+.anim .ray{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s ease-out forwards}
+.anim .ray.lost{animation:draw 1.1s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.anim .ray{animation:none;stroke-dasharray:none;stroke-dashoffset:0}.anim .ray.lost{stroke-dasharray:4 3}}
+.lostpt{fill:var(--bg);stroke:var(--cr);stroke-width:1.6}
+.tick{stroke:var(--mute);stroke-width:1}
+.grid{stroke:var(--rule);stroke-width:1}
+.base{stroke:var(--ink);stroke-width:1}
+.band-ok{fill:var(--pr);opacity:.12}
+.refl{stroke:var(--pr);stroke-width:1.5;stroke-dasharray:6 4}
+.ser{fill:none;stroke:var(--ink);stroke-width:1.6}
+.ser-pr{fill:none;stroke:var(--pr);stroke-width:2.2}
+.ser-cr{fill:none;stroke:var(--cr);stroke-width:2}
+.pt-ok{fill:var(--pr)}
+.pt-no{fill:var(--bg);stroke:var(--cr);stroke-width:1.6}
+.vmin{stroke:var(--pr);stroke-width:1.5}
+.vsel{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:2 3}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k{border-top:2px solid var(--ink);padding-top:8px}
+.k.main{border-color:var(--cr)}
+.kl{display:block;font-size:14px;color:var(--mute)}
+.k b{display:block;font:600 clamp(28px,3.4vw,40px)/1.1 Literata,Georgia,serif;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:lining-nums}
+.k.main b{color:var(--cr);font-size:clamp(34px,4.6vw,56px)}
+.ks{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.msgs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.msgs li{padding:10px 12px;border-radius:8px;font-size:15px;line-height:1.45;border-left:3px solid var(--pr);background:var(--okbg)}
+.msgs li.warn{border-color:var(--warn);background:var(--warnbg)}
+.msgs li.bad{border-color:var(--cr);background:var(--badbg)}
+.state{font-size:14px;color:var(--mute);min-height:20px}
+.bar{display:none}
+.sec{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px;align-items:start}
+.two .fig{min-height:380px}
+.txt{max-width:62ch}
+.txt p{font-size:16px}
+.pull{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
+.pull .fig{min-height:300px}
+.speeds{font-size:15px;line-height:1.5;margin:0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+.speeds b{white-space:nowrap}
+.tbl{max-height:360px;overflow:auto;border:1px solid var(--rule);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel);text-align:right;font-weight:500;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:500 15px "IBM Plex Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--pr);background:var(--pr);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--pr)}
+button:hover{filter:brightness(1.1)}
+button:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.flash{font-size:14px;color:var(--mute)}
+details{border:1px solid var(--rule);border-radius:8px;padding:0 14px;background:var(--panel)}
+details+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details[open]{padding-bottom:12px}
+details li{margin-bottom:6px}
+textarea{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:8px}
+code{overflow-wrap:anywhere}
+.mt{margin-top:14px}
+.foot{border-top:1px solid var(--rule);padding-block:18px 22px}
+.foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 20px;font-size:14px;color:var(--mute)}
+.sig{font-weight:600;letter-spacing:.04em;color:var(--ink)}
+.sig span{font-weight:400;letter-spacing:0;color:var(--mute)}
+@media (max-width:1100px){.calc .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:980px){.calc,.pull{grid-template-columns:minmax(0,1fr)}.calc .res{order:-1}.calc .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.bar{display:flex;position:sticky;top:0;z-index:5;gap:14px;flex-wrap:wrap;justify-content:space-between;padding:8px max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums}.bar b{color:var(--cr)}}
+@media (max-width:760px){.calc .kpis,.kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.k3 .k:last-child{grid-column:1/-1}}
+@media (max-width:600px){.bar{font-size:13px;gap:10px}fieldset{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fig{min-height:250px}.two .fig{min-height:340px}.pull .fig{min-height:280px}table{font-size:13px}th,td{padding:6px 6px}.seg span{font-size:13px;padding:6px 6px}}
+</style>
+</head>
+<body data-guide="glass" data-rig="brush" data-rx="air">
+<div class="bar" id="bar" aria-live="polite"></div>
+<header class="band top"><div class="wrap">
+  <h1>Калькулятор волоконных тейперов</h1>
+  <p>NA на выходе в обе стороны, минимальная длина конуса по трассировке лучей и программа движения кареток для вытяжки. Все вводы сохраняются в этом браузере.<span id="offlineMark"></span></p>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap calc">
+  <form id="f" class="panel" autocomplete="off" onsubmit="return false">
+    <fieldset>
+      <legend>Волокно и перетяжка</legend>
+      <label class="full">Типовое волокно
+        <select id="preset">
+          <option value="">свои значения</option>
+          <option value="125|105|0.22">105/125 мкм, NA 0,22</option>
+          <option value="220|200|0.22">200/220 мкм, NA 0,22</option>
+          <option value="440|400|0.22">400/440 мкм, NA 0,22</option>
+          <option value="660|600|0.22">600/660 мкм, NA 0,22</option>
+          <option value="125|0|0">Бессердцевинное, 125 мкм</option>
+        </select></label>
+      <label>Ø стекла, D<span class="in"><input id="D" inputmode="decimal" value="125"><i>мкм</i></span></label>
+      <label>Ø сердцевины<span class="in"><input id="dc" inputmode="decimal" value="105"><i>мкм</i></span></label>
+      <label>Перетяжка: стекло, d<span class="in"><input id="d" inputmode="decimal" value="40"><i>мкм</i></span></label>
+      <label>Перетяжка: сердцевина<span class="in"><input id="dcw" inputmode="decimal" value=""><i>мкм</i></span></label>
+      <p class="hint full" id="geoHint"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Свет</legend>
+      <div class="seg full" role="radiogroup" aria-label="Направление луча">
+        <label><input type="radio" name="dir" value="down" checked><span>Толстая → тонкая</span></label>
+        <label><input type="radio" name="dir" value="up"><span>Тонкая → толстая</span></label>
+        <label><input type="radio" name="dir" value="bi"><span>Насквозь</span></label>
+      </div>
+      <label>NA на входе<span class="in"><input id="na" inputmode="decimal" value="0.15"></span></label>
+      <label>Заполнение NA
+        <select id="src"><option value="top">равномерное</option><option value="gauss">гаусс, NA по 1/e²</option></select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Что держит свет</legend>
+      <div class="seg full" role="radiogroup" aria-label="Направляющая структура">
+        <label><input type="radio" name="guide" value="glass" checked><span>Всё стекло и среда</span></label>
+        <label><input type="radio" name="guide" value="core"><span>Сердцевина</span></label>
+      </div>
+      <label class="full">Покрытие на тейпере
+        <select id="med"></select></label>
+      <label><span id="nLbl">n стекла</span><span class="in"><input id="n" inputmode="decimal" value="1.450"></span></label>
+      <label>n покрытия<span class="in"><input id="next" inputmode="decimal" value="1.000"></span></label>
+      <label class="g-core">NA сердцевины<span class="in"><input id="nac" inputmode="decimal" value="0.22"></span></label>
+      <label class="g-core">NA оболочки<span class="in"><input id="tcna" inputmode="decimal" value=""></span></label>
+      <p class="hint full" id="ngHint"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Куда идёт свет после тейпера</legend>
+      <label class="full">Приёмник
+        <select id="rx"><option value="air">торец в воздух</option><option value="fiber">приваренное волокно</option><option value="na">своя NA: линза, детектор</option></select></label>
+      <label class="full rx-fiber">Приваренное волокно
+        <select id="rxp"></select></label>
+      <label class="full rx-fiber">Покрытие волокна
+        <select id="rxc"></select></label>
+      <label class="rx-fiber">n покрытия<span class="in"><input id="rxn" inputmode="decimal" value="1.480"></span></label>
+      <label class="rx-fiber">NA оболочки<span class="in"><input id="rcna" inputmode="decimal" value=""></span></label>
+      <label class="rx-fiber">Ø стекла<span class="in"><input id="rD" inputmode="decimal" value="125"><i>мкм</i></span></label>
+      <label class="rx-fiber">Ø сердцевины<span class="in"><input id="rdc" inputmode="decimal" value="105"><i>мкм</i></span></label>
+      <label class="rx-fiber">NA сердцевины<span class="in"><input id="rnac" inputmode="decimal" value="0.22"></span></label>
+      <label class="rx-fiber">Длина отрезка<span class="in"><input id="rL" inputmode="decimal" value="5"><i>мм</i></span></label>
+      <label class="rx-na">NA приёмника<span class="in"><input id="rna" inputmode="decimal" value="0.22"></span></label>
+      <p class="hint full" id="rxHint"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Форма конуса</legend>
+      <label>Профиль
+        <select id="shape"><option value="-0.5">линейный</option><option value="0">экспонента</option><option value="-1">плавный, r² линейно</option><option value="c">свой α</option></select></label>
+      <label>α (Birks–Li)<span class="in"><input id="alpha" inputmode="decimal" value="-0.5"></span></label>
+      <label>Допуск по NA<span class="in"><input id="tol" inputmode="decimal" value="5"><i>%</i></span></label>
+      <label>Длина перетяжки<span class="in"><input id="Lw" inputmode="decimal" value="5"><i>мм</i></span></label>
+      <label class="full chk"><input type="checkbox" id="auto" checked> Длина перехода = минимальная × запас</label>
+      <label>Запас<span class="in"><input id="kz" inputmode="decimal" value="1.5"><i>×</i></span></label>
+      <label>Длина перехода<span class="in"><input id="Lt" inputmode="decimal" value="6"><i>мм</i></span></label>
+      <p class="hint full" id="shapeHint"></p>
+    </fieldset>
+    <div class="btns"><button type="button" class="ghost" id="reset">Сбросить к примеру</button></div>
+  </form>
+
+  <div class="res">
+    <div class="figbox">
+      <div class="fig" id="figT"><svg id="svgT" role="img" aria-label="Профиль тейпера и ход лучей"></svg></div>
+      <p class="cap" id="capT"></p>
+    </div>
+    <div class="kpis">
+      <div class="k main"><span class="kl">NA на выходе</span><b id="kNA">—</b><span class="ks" id="kNAs"></span></div>
+      <div class="k"><span class="kl">До приёмника</span><b id="kT">—</b><span class="ks" id="kTs"></span></div>
+      <div class="k"><span class="kl">Мин. длина перехода</span><b id="kL">—</b><span class="ks" id="kLs"></span></div>
+      <div class="k"><span class="kl">Выбранный переход</span><b id="kLt">—</b><span class="ks" id="kLts"></span></div>
+    </div>
+    <div class="state" id="state"></div>
+    <ul class="msgs" id="msgs"></ul>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <div class="txt">
+    <h2>Какой длины нужен конус</h2>
+    <p>При плавном конусе каждый луч меняет угол строго по сохранению яркости: <b>NA·D</b> на входе равно <b>NA·D</b> на выходе. Если конус короткий, лучи не успевают подстроиться, и NA на выходе получается больше расчётной. В конусе без покрытия свет почти не теряется: стекло в воздухе держит лучи до 46° к оси. Теряется он дальше — на покрытии волокна, сварке или линзе с меньшей NA, поэтому нижний график считает долю, дошедшую до приёмника.</p>
+    <p id="lenTxt"></p>
+    <p class="hint">Синяя полоса на графике — допуск над пределом яркости. Заполненные точки проходят критерий, пустые — нет. Каждая точка — 1500 лучей, включая косые.</p>
+  </div>
+  <div class="figbox">
+    <div class="fig" id="figL"><svg id="svgL" role="img" aria-label="NA на выходе и пропускание в зависимости от длины перехода"></svg></div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Программа вытяжки</h2>
+  <p class="txt">Вытягивается биконус: переход, перетяжка, переход. Для одностороннего тейпера сколите его в перетяжке. Скорости в мм/с, плюс — вправо.</p>
+  <div class="pull mt">
+    <form id="f2" class="panel" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>Схема установки</legend>
+        <div class="seg full" role="radiogroup" aria-label="Схема установки">
+          <label><input type="radio" name="rig" value="brush" checked><span>Сканирование</span></label>
+          <label><input type="radio" name="rig" value="static"><span>Неподвижный нагрев</span></label>
+          <label><input type="radio" name="rig" value="draw"><span>Подача и протяжка</span></label>
+        </div>
+        <div class="seg full r-brush" role="radiogroup" aria-label="Что сканирует">
+          <label><input type="radio" name="scan" value="car" checked><span>Сканируют каретки</span></label>
+          <label><input type="radio" name="scan" value="heat"><span>Сканирует нагреватель</span></label>
+        </div>
+        <label>Ширина зоны нагрева<span class="in"><input id="w" inputmode="decimal" value="1.5"><i>мм</i></span></label>
+        <label class="r-vel">Скорость растяжения<span class="in"><input id="ve" inputmode="decimal" value="0.05"><i>мм/с</i></span></label>
+        <label class="r-brush">Скорость сканирования<span class="in"><input id="vs" inputmode="decimal" value="2"><i>мм/с</i></span></label>
+        <label class="r-draw">Скорость подачи<span class="in"><input id="vf" inputmode="decimal" value="0.02"><i>мм/с</i></span></label>
+        <p class="hint full" id="rigHint"></p>
+      </fieldset>
+    </form>
+    <div class="res">
+      <div class="kpis k3">
+        <div class="k"><span class="kl">Время вытяжки</span><b id="pT">—</b><span class="ks" id="pTs"></span></div>
+        <div class="k"><span class="kl" id="pXl">Удлинение</span><b id="pX">—</b><span class="ks" id="pXs"></span></div>
+        <div class="k"><span class="kl" id="pNl">Проходов</span><b id="pN">—</b><span class="ks" id="pNs"></span></div>
+      </div>
+      <p class="speeds" id="speeds"></p>
+      <ul class="msgs" id="pmsgs"></ul>
+      <div class="figbox">
+        <div class="fig" id="figP"><svg id="svgP" role="img" aria-label="Программа вытяжки во времени"></svg></div>
+      </div>
+      <div class="tbl" id="tbl"></div>
+      <div class="btns"><button type="button" id="csvSave">Скачать CSV</button><button type="button" class="ghost" id="csvCopy">Копировать CSV</button><span class="flash" id="flash" aria-live="polite"></span></div>
+      <details><summary>Показать CSV целиком</summary><textarea id="csvBox" readonly></textarea></details>
+    </div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Как это считается</h2>
+  <details><summary>Оптика: NA, потери, минимальная длина</summary>
+    <ul>
+      <li>Сохранение яркости (этендю): <code>NA_вых = NA_вх · D_вх / D_вых</code>. Насквозь через биконус NA возвращается к входной, если в перетяжке ничего не потерялось.</li>
+      <li>Отражающая оболочка: <code>n_обол = √(n_серд² − NA_серд²)</code>, а NA оболочки по покрытию <code>NA_обол = √(n_обол² − n_покр²)</code> — так задаётся «cladding NA» в паспортах волокон с двойной оболочкой.</li>
+      <li>NA волновода: для стекла в среде <code>NA_в = √(n² − n_среды²)</code>, для сердцевины — её NA. Без потерь, пока <code>NA_вх · D/d ≤ NA_в</code>, то есть <code>d ≥ D · NA_вх / NA_в</code>.</li>
+      <li>Если NA внутри стекла больше 1, такие лучи не выйдут из плоского торца в воздух: нужен вывод в иммерсию или сварка.</li>
+      <li>Типовые покрытия, n около 1 мкм: фторакрилат ≈ 1,36; низкоиндексный акрилат 1,375 (NA 0,46); силикон ≈ 1,41; стандартный акрилат ≈ 1,48 и полиимид ≈ 1,7. У последних двух n выше, чем у кварца, поэтому они снимают весь свет оболочки — держится только свет в сердцевине. Точное значение берите из паспорта своего покрытия и вписывайте в поле n.</li>
+      <li>Приваренное волокно: на стыке теряется свет за краем его стекла. Дальше в сердцевине остаются лучи, попавшие в её площадь с NA ≤ NA сердцевины; остальной свет идёт по оболочке, если покрытие держит его (NA ≤ √(n² − n_покр²)), или снимается покрытием с n выше стекла. Торец в воздух принимает NA ≤ 1. «До приёмника» — доля входного света, которая пройдёт конус и будет принята.</li>
+      <li>Длина приваренного отрезка нужна для картинки: в прямом волокне углы лучей не меняются, поэтому доли от неё не зависят. Изгибы, туннелирующие лучи и поглощение не учитываются.</li>
+      <li>Адиабатичность для многомодового конуса: угол конуса Ω должен быть мал по сравнению с углом лучей θ в толстой части. Для прямого конуса крайний луч отклоняется от идеала на долю ≈ (Ω/θ)·(1 + d/D); из этого получается аналитическая оценка длины.</li>
+      <li>Трассировка: 3D-лучи (меридиональные и косые) равномерно по сечению, отражения от стенки конуса. Луч считается потерянным, если синус его угла к образующей стенки больше <code>NA_в/n</code> (связанные лучи; туннелирующие косые лучи в длинном волокне вытекают).</li>
+      <li>Минимальная длина — самая короткая, при которой NA по уровню 99 % мощности не выше предела яркости больше чем на допуск, а пропускание не ниже предельного больше чем на 1 %.</li>
+      <li>Модель геометрическая: подходит для многомодовых волокон и пучков. Для одномодового тейпера нужен другой критерий (Love), по разности постоянных распространения мод.</li>
+    </ul>
+  </details>
+  <details><summary>Вытяжка: модель Birks–Li и скорости кареток</summary>
+    <ul>
+      <li>Сохранение объёма при равномерном нагреве зоны длиной L(x), где x — общее удлинение: <code>r_w(x) = r₀·exp(−½∫dx/L)</code>, точка профиля <code>z(x) = (x + L₀ − L(x))/2</code> (T. A. Birks, Y. W. Li, J. Lightwave Technol. 10, 432, 1992).</li>
+      <li>Для закона <code>L = L₀ + αx</code>: α = 0 — экспонента, α = −0,5 — линейный конус, α = −1 — r² линейно. Калькулятор решает обратную задачу: для выбранной формы, длины перехода и перетяжки находит L(x) — размах сканирования на каждом проходе.</li>
+      <li>Сканирование: размах = L − ширина зоны нагрева. Если сканируют каретки, они едут вместе со скоростью сканирования и одновременно расходятся: <code>v_лев = ±v_ск − v_р/2</code>, <code>v_прав = ±v_ск + v_р/2</code>.</li>
+      <li>Неподвижный нагрев: зона постоянна, профиль только экспоненциальный, переход = w·ln(D/d), перетяжка = w, удлинение = 2w·ln(D/d).</li>
+      <li>Подача и протяжка: каретки едут в одну сторону, стационарный поток массы даёт <code>v_прот / v_под = (D/d)²</code>. Переходы сглаживаются примерно на длину зоны нагрева.</li>
+      <li>Скорость растяжения и температура подбираются на установке: модель задаёт форму, но не вязкость стекла. Удлинение за проход должно быть малым по сравнению с размахом.</li>
+    </ul>
+  </details>
+</div></section>
+</main>
+<footer class="band foot"><div class="wrap"><span class="sig">POWERED BY F.&nbsp;SAFIN <span>with Claude</span></span><span id="ver">Версия от 2 декабря 2026 г.</span></div></footer>
+
+<script>
+{
+// ===== Taper physics core =====
+// Units: lengths in mm inside the core, NA dimensionless.
+const TP = (() => {
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Profile of one transition, zn in [0,1], thick radius r0 -> thin radius r1.
+  // alpha: Birks-Li hot-zone parameter. 0 = exponential, -0.5 = linear, -1 = r^2 linear.
+  function profR(zn, r0, r1, alpha) {
+    const R = r0 / r1;
+    if (Math.abs(alpha) < 1e-6) return r0 * Math.pow(r1 / r0, zn);
+    const base = 1 + (Math.pow(R, 2 * alpha) - 1) * zn;
+    return r0 * Math.pow(base, -1 / (2 * alpha));
+  }
+  // inverse: position z (0..Lt) where radius = r
+  function profZ(r, r0, r1, alpha, Lt) {
+    const R = r0 / r1, q = r0 / r;
+    if (Math.abs(alpha) < 1e-6) return Lt * Math.log(q) / Math.log(R);
+    return Lt * (Math.pow(q, 2 * alpha) - 1) / (Math.pow(R, 2 * alpha) - 1);
+  }
+
+  // Build outer-radius nodes for the chosen direction.
+  // dir: 'down' thick->thin, 'up' thin->thick, 'bi' thick->thin->thick
+  function buildNodes(o) {
+    const n = o.nseg || 160, zs = [], rs = [];
+    const r0 = o.D / 2, r1 = o.d / 2, Lt = o.Lt, Lw = Math.max(o.Lw || 0, 0);
+    const push = (z, r) => { zs.push(z); rs.push(r); };
+    if (o.dir === 'down' || o.dir === 'bi') {
+      for (let i = 0; i <= n; i++) push(Lt * i / n, profR(i / n, r0, r1, o.alpha));
+    }
+    if (o.dir === 'down' && Lw > 0) push(Lt + Lw, r1);
+    if (o.dir === 'bi') {
+      if (Lw > 0) push(Lt + Lw, r1);
+      const z0 = zs[zs.length - 1];
+      for (let i = 1; i <= n; i++) push(z0 + Lt * i / n, profR(1 - i / n, r0, r1, o.alpha));
+    }
+    if (o.dir === 'up') {
+      if (Lw > 0) push(0, r1);
+      for (let i = 0; i <= n; i++) push(Lw + Lt * i / n, profR(1 - i / n, r0, r1, o.alpha));
+    }
+    return { zs, rs };
+  }
+
+  // Trace one ray. nodes radii are the GUIDING radius. cmax = NA_guide/n (cos of incidence limit).
+  function trace(zs, rs, ray, cmax, path) {
+    let [px, py, pz, dx, dy, dz] = ray;
+    const N = zs.length - 1;
+    let i = 0, bounces = 0;
+    if (path) path.push([pz, px]);
+    while (bounces < 200000) {
+      const z0 = zs[i], z1 = zs[i + 1];
+      const k = (rs[i + 1] - rs[i]) / (z1 - z0), a = rs[i] - k * z0;
+      let tP = Infinity, step = 0;
+      if (dz > 0) { tP = (z1 - pz) / dz; step = 1; } else if (dz < 0) { tP = (z0 - pz) / dz; step = -1; }
+      const rho = a + k * pz;
+      const A = dx * dx + dy * dy - k * k * dz * dz;
+      const B = 2 * (px * dx + py * dy - k * dz * rho);
+      const C = px * px + py * py - rho * rho;
+      const disc = B * B - 4 * A * C;
+      let tW = Infinity;
+      if (disc >= 0) {
+        const s = Math.sqrt(disc);
+        const t = B < 0 ? (-B + s) / (2 * A) : (2 * C) / (-B - s);
+        if (t > 1e-14 && isFinite(t)) tW = t;
+      }
+      if (tW < tP) {
+        px += tW * dx; py += tW * dy; pz += tW * dz;
+        const rh = a + k * pz;
+        const nn = rh * Math.sqrt(1 + k * k);
+        const nx = px / nn, ny = py / nn, nz = -k * rh / nn;
+        const ci = dx * nx + dy * ny + dz * nz;
+        if (path) path.push([pz, px]);
+        // bound-ray test: sine of the angle to the local wall generatrix must not exceed NA_guide/n
+        const kk = Math.sqrt(1 + k * k), rr = Math.hypot(px, py) || 1;
+        const dt = (k * (dx * px + dy * py) / rr + dz) / kk;
+        if (1 - dt * dt > cmax * cmax) return { st: 'lost', z: pz };
+        dx -= 2 * ci * nx; dy -= 2 * ci * ny; dz -= 2 * ci * nz;
+        bounces++;
+      } else {
+        if (!isFinite(tP)) return { st: 'lost', z: pz };
+        px += tP * dx; py += tP * dy; pz = step > 0 ? z1 : z0;
+        i += step;
+        if (i >= N) { if (path) path.push([pz, px]); return { st: 'out', s: Math.hypot(dx, dy), r: Math.hypot(px, py), b: bounces, x: px, dx }; }
+        if (i < 0) { if (path) path.push([pz, px]); return { st: 'back', z: pz }; }
+      }
+    }
+    return { st: 'lost', z: pz };
+  }
+
+  function launch(o, rgIn, rand) {
+    // position uniform over guide cross-section, direction per source model
+    const rr = rgIn * Math.sqrt(rand()) * 0.999, ph = 2 * Math.PI * rand();
+    const smax = o.NAin / o.n;
+    let sx, sy;
+    if (o.src === 'gauss') {
+      do {
+        const g1 = Math.sqrt(-2 * Math.log(rand() + 1e-300)), g2 = 2 * Math.PI * rand();
+        const sig = smax / 2;
+        sx = sig * g1 * Math.cos(g2); sy = sig * g1 * Math.sin(g2);
+      } while (sx * sx + sy * sy > 0.995);
+    } else {
+      const sr = smax * Math.sqrt(rand()), sp = 2 * Math.PI * rand();
+      sx = sr * Math.cos(sp); sy = sr * Math.sin(sp);
+    }
+    return [rr * Math.cos(ph), rr * Math.sin(ph), 0, sx, sy, Math.sqrt(1 - sx * sx - sy * sy)];
+  }
+
+  function pct(sorted, p) {
+    if (!sorted.length) return NaN;
+    const x = p * (sorted.length - 1), i = Math.floor(x), f = x - i;
+    return i + 1 < sorted.length ? sorted[i] * (1 - f) + sorted[i + 1] * f : sorted[i];
+  }
+
+  // Ideal (adiabatic, brightness-limited) results
+  function ideal(o) {
+    const NAg = o.NAg, R = o.D / o.d;
+    let rin, rout, rmin;
+    if (o.dir === 'down') { rin = R; rout = 1; rmin = 1; }
+    else if (o.dir === 'up') { rin = 1; rout = R; rmin = 1; }
+    else { rin = R; rout = R; rmin = 1; }
+    const scale = rin / rout;                       // NA multiplier
+    const clipIn = NAg * rmin / rin;                // max input NA that survives
+    const u = clipIn / o.NAin;                      // >=1 means no clipping
+    let T, NAcap;
+    if (o.src === 'gauss') { T = u >= 50 ? 1 : 1 - Math.exp(-2 * u * u); }
+    else { T = Math.min(1, u * u); }
+    const NAinEff = Math.min(o.NAin, clipIn);       // for top-hat
+    // percentiles of output NA (of transmitted light)
+    const pctNA = p => {
+      if (o.src === 'gauss') {
+        const qn = 1 - Math.exp(-2 * Math.min(u, 50) ** 2);
+        const s = o.NAin * Math.sqrt(-Math.log(1 - p * qn) / 2);
+        return s * scale;
+      }
+      return NAinEff * Math.sqrt(p) * scale;
+    };
+    NAcap = (o.src === 'gauss' ? o.NAin : NAinEff) * scale;
+    return { scale, T, NAmax: NAinEff * scale, NA95: pctNA(0.95), NA99: pctNA(0.99), NAnom: NAcap, clipIn, lossless: u >= 1 };
+  }
+
+  // Receiver after the taper: accepts a ray (NA in air units, radial position in mm)
+  // if NA <= naAll anywhere on the face, or if inside the receiver core with NA <= naCore.
+  // Rays leave the taper spread over the guide cross-section, so the receiver core takes
+  // the area fraction fCore of the rays whose NA fits the core.
+  // fGlass: share of the rays that land on the receiver glass (spliced fiber thinner than the output).
+  function accepts(rx, na, fCore, fGlass) {
+    if (!rx) return na <= 1 ? 1 : 0;
+    if (rx.split) {
+      // spliced fiber: rays landing on the core keep their axial invariant from the core glass,
+      // rays landing on the cladding are held by the cladding/coating NA
+      let p = 0;
+      if (na <= Math.max(rx.naCore, rx.naCoreClad) + 1e-12) p += fCore;
+      if (na <= rx.naClad + 1e-12) p += Math.max(fGlass - fCore, 0);
+      return p;
+    }
+    if (na <= rx.naAll + 1e-12) return fGlass;
+    return na <= rx.naCore + 1e-12 ? fCore : 0;
+  }
+  function coreShare(rx, na, fCore) { return rx && na <= rx.naCore + 1e-12 ? fCore : 0; }
+
+  // Run a bundle of rays through a taper with given transition length
+  function simulate(o, Lt, nrays, seed) {
+    const g = o.gfrac;
+    const nd = buildNodes({ ...o, Lt });
+    const rs = nd.rs.map(r => r * g);
+    const cmax = Math.min(o.NAg / o.n, 1);
+    const rand = rng(seed || 12345);
+    const outS = [];
+    let lost = 0, back = 0, bsum = 0, acc = 0, accRef = 0, accCore = 0;
+    const inS = [];
+    const id0 = ideal(o), rgOut = rs[rs.length - 1];
+    const fCore = o.rx && o.rx.rCore > 0 ? Math.min(1, (o.rx.rCore / rgOut) ** 2) : 0;
+    const fGlass = o.rx && isFinite(o.rx.rGlass) ? Math.min(1, (o.rx.rGlass / rgOut) ** 2) : 1;
+    for (let j = 0; j < nrays; j++) {
+      const ray = launch(o, rs[0], rand);
+      const sIn = Math.hypot(ray[3], ray[4]) * o.n;
+      inS.push(sIn);
+      if (sIn <= id0.clipIn) accRef += accepts(o.rx, sIn * id0.scale, fCore, fGlass);
+      const res = trace(nd.zs, rs, ray, cmax, null);
+      if (res.st === 'out') { outS.push(res.s * o.n); bsum += res.b; const a = accepts(o.rx, res.s * o.n, fCore, fGlass); acc += a; if (a > 0) accCore += coreShare(o.rx, res.s * o.n, fCore); }
+      else if (res.st === 'back') back++;
+      else lost++;
+    }
+    outS.sort((a, b) => a - b);
+    const T = outS.length / nrays;
+    // ideal (adiabatic) reference from the same launched rays
+    const id = ideal(o);
+    const surv = inS.filter(v => v <= id.clipIn).map(v => v * id.scale).sort((a, b) => a - b);
+    const ref = { T: surv.length / nrays, Td: accRef / nrays, NA95: pct(surv, 0.95), NA99: pct(surv, 0.99), NAmax: surv[surv.length - 1] };
+    return {
+      Lt, T, Td: acc / nrays, Tcore: accCore / nrays, lost: lost / nrays, back: back / nrays,
+      NA95: pct(outS, 0.95), NA99: pct(outS, 0.99), NAmax: outS[outS.length - 1],
+      trapped: outS.filter(v => v > 1).length / nrays, ref, fCore, fGlass,
+      bounces: outS.length ? bsum / outS.length : 0,
+    };
+  }
+
+  function passes(o, sim) {
+    return sim.NA99 <= sim.ref.NA99 * (1 + o.tol) && sim.T >= sim.ref.T - 0.01 && sim.Td >= sim.ref.Td - 0.01;
+  }
+
+  // Rough analytic estimate for a linear cone: Omega <= tol*theta_thick/(1+d/D)
+  function analyticLmin(o) {
+    const NAthick = o.dir === 'up' ? o.NAin * o.d / o.D : o.NAin;
+    const th = Math.asin(Math.min(NAthick / o.n, 1));
+    const Om = o.tol * th / (1 + o.d / o.D);
+    return { L: (o.D - o.d) / 2 / Math.tan(Om), theta: th, Omega: Om };
+  }
+
+  // Find minimal transition length by ray tracing
+  function findLmin(o, nrays) {
+    nrays = nrays || 1500;
+    const id = ideal(o);
+    const est = analyticLmin(o).L;
+    const scan = [];
+    const lo = Math.max(est / 30, 1e-3), hi = est * 6;
+    const K = 18;
+    for (let k = 0; k < K; k++) {
+      const L = lo * Math.pow(hi / lo, k / (K - 1));
+      const s = simulate(o, L, nrays, 777);
+      s.ok = passes(o, s);
+      scan.push(s);
+    }
+    // first index after which all pass
+    let idx = -1;
+    for (let k = K - 1; k >= 0; k--) { if (scan[k].ok) idx = k; else break; }
+    let Lmin = NaN;
+    if (idx === 0) Lmin = scan[0].Lt;
+    else if (idx > 0) {
+      let a = scan[idx - 1].Lt, b = scan[idx].Lt;
+      for (let it = 0; it < 7; it++) {
+        const m = Math.sqrt(a * b);
+        const s = simulate(o, m, nrays, 777);
+        if (passes(o, s)) b = m; else a = m;
+      }
+      Lmin = b;
+    }
+    return { Lmin, scan, ideal: id, est, ref: scan[0].ref };
+  }
+
+  // Meridional rays for drawing
+  function rayPaths(o, Lt, count) {
+    const nd = buildNodes({ ...o, Lt, nseg: 120 });
+    const rs = nd.rs.map(r => r * o.gfrac);
+    const cmax = Math.min(o.NAg / o.n, 1);
+    const smax = o.NAin / o.n;
+    const out = [];
+    const offs = [-0.7, -0.35, 0.05, 0.35, 0.7, -0.93, 0.95, -0.15];
+    const angs = [1, -1, 0.6, -0.6, 0.98, 0.4, -0.3, 0.85];
+    for (let j = 0; j < count; j++) {
+      const y = rs[0] * offs[j % offs.length];
+      const s = smax * angs[j % angs.length] * (j % 2 ? 1 : -1) * (j >= 5 ? 0.85 : 1);
+      const path = [];
+      const res = trace(nd.zs, rs, [y, 0, 0, s, 0, Math.sqrt(1 - s * s)], cmax, path);
+      out.push({ path, st: res.st, x: res.x, dx: res.dx });
+    }
+    return { nodes: nd, rays: out };
+  }
+
+  // Continue a meridional ray into a spliced straight fiber.
+  // sp: {L, R (glass radius), rc (core radius), naCore, naCl (glass/coating NA, 0 = coating strips)}
+  function spliceRay(z0, x0, dx, n, sp) {
+    const pts = [[z0, x0]];
+    const s = Math.abs(dx) * n;
+    if (Math.abs(x0) > sp.R * (1 + 1e-6)) return { pts, st: 'lost' };
+    let b = sp.R, st = 'clad';
+    const inCore = Math.abs(x0) <= sp.rc;
+    if (inCore && s <= sp.naCore) { b = sp.rc; st = 'core'; }
+    else if (!(s <= (inCore ? Math.max(sp.naCoreClad || 0, sp.naCl) : sp.naCl))) st = 'lost';
+    const dz = Math.sqrt(Math.max(1 - dx * dx, 1e-12)), zEnd = z0 + sp.L;
+    let z = z0, x = x0, vx = dx, k = 0;
+    while (z < zEnd - 1e-12 && k < 3000) {
+      if (Math.abs(vx) < 1e-12) { pts.push([zEnd, x]); break; }
+      const t = ((vx > 0 ? b : -b) - x) / vx, zHit = z + t * dz;
+      if (zHit >= zEnd) { pts.push([zEnd, x + vx * (zEnd - z) / dz]); break; }
+      z = zHit; x = vx > 0 ? b : -b; pts.push([z, x]); k++;
+      if (st === 'lost') return { pts, st };
+      vx = -vx;
+    }
+    return { pts, st };
+  }
+
+  // ===== Pulling programs =====
+  // Birks-Li with variable hot zone, solved for arbitrary profile and waist length.
+  function brushProgram(p) {
+    const r0 = p.D / 2, r1 = p.d / 2, R = r0 / r1, Lt = p.Lt, Lw = p.Lw;
+    const M = 3000;
+    const rArr = [], zArr = [], Iarr = [];
+    for (let j = 0; j <= M; j++) {
+      const q = Math.exp(Math.log(R) * j / M);
+      const r = r0 / q;
+      rArr.push(r); zArr.push(profZ(r, r0, r1, p.alpha, Lt));
+    }
+    // I(r) = integral_r^r0 z(s) s ds  (r decreasing along array)
+    Iarr.push(0);
+    for (let j = 1; j <= M; j++) {
+      const ds = rArr[j - 1] - rArr[j];
+      Iarr.push(Iarr[j - 1] + 0.5 * (zArr[j] * rArr[j] + zArr[j - 1] * rArr[j - 1]) * ds);
+    }
+    const Bv = Iarr.map((I, j) => -4 * I / (rArr[j] ** 2));
+    const L0 = (Lw + 2 * Lt - Bv[M]) * (r1 / r0) ** 2;
+    const xs = [], Ls = [];
+    for (let j = 0; j <= M; j++) {
+      const qq = (r0 / rArr[j]) ** 2;
+      xs.push(L0 * (qq - 1) + Bv[j]);
+      Ls.push(L0 * qq + Bv[j] - 2 * zArr[j]);
+    }
+    const xTot = xs[M];
+    const Lmin = Math.min(...Ls), Lmax = Math.max(...Ls);
+    return { L0, Lend: Ls[M], xTot, xs, Ls, ds: rArr.map(r => 2 * r), Lmin, Lmax, check: 2 * Lt + Lw - L0 };
+  }
+
+  function interp(xs, ys, x) {
+    if (x <= xs[0]) return ys[0];
+    const n = xs.length - 1;
+    if (x >= xs[n]) return ys[n];
+    let lo = 0, hi = n;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+    const f = (x - xs[lo]) / (xs[hi] - xs[lo]);
+    return ys[lo] + f * (ys[hi] - ys[lo]);
+  }
+
+  // Pass-by-pass schedule
+  function brushPasses(bp, p) {
+    const out = [];
+    let t = 0, x = 0, c = 0, dir = 1, k = 0;
+    const w = p.wh, ve = p.ve, vs = p.vs;
+    while (x < bp.xTot - 1e-9 && k < 20000) {
+      const L = interp(bp.xs, bp.Ls, x);
+      const S = Math.max(L - w, 0);
+      let dt, cEnd, kind;
+      if (S < 0.05) {
+        dt = Math.min(bp.xTot - x, 0.25) / ve; cEnd = c; kind = 'static';
+      } else {
+        cEnd = dir * S / 2;
+        dt = Math.abs(cEnd - c) / vs; kind = 'scan';
+        if (dt < 1e-6) { dir = -dir; continue; }
+      }
+      let dx = ve * dt;
+      if (x + dx > bp.xTot) { const f = (bp.xTot - x) / dx; dt *= f; dx = bp.xTot - x; cEnd = c + (cEnd - c) * f; }
+      x += dx; t += dt; k++;
+      const dW = interp(bp.xs, bp.ds, x);
+      const sgn = kind === 'scan' ? Math.sign(cEnd - c) : 0;
+      out.push({ k, t0: t - dt, t1: t, x, S, L, kind, dW, c0: c, c1: cEnd, sgn });
+      c = cEnd; dir = -dir;
+    }
+    return out;
+  }
+
+  // Feed / draw (fixed heater, carriages move the same way at different speeds)
+  function drawProgram(p) {
+    const r0 = p.D / 2, r1 = p.d / 2, R = r0 / r1;
+    const rows = [];
+    const n = 400;
+    let t = 0, zOut = 0;
+    const seg = (zFrom, zTo, rFun, label) => {
+      for (let i = 0; i <= n; i++) {
+        const zz = zFrom + (zTo - zFrom) * i / n;
+        const r = rFun((zz - zFrom) / Math.max(zTo - zFrom, 1e-12));
+        const vd = p.vf * (r0 / r) ** 2;
+        if (rows.length) {
+          const prev = rows[rows.length - 1];
+          const dzz = zz - prev.z;
+          if (dzz > 0) t += dzz / (0.5 * (vd + prev.vd));
+        }
+        if (i > 0 || !rows.length) rows.push({ t, z: zz, d: 2 * r, vd, part: label });
+      }
+    };
+    seg(0, p.Lt, u => profR(u, r0, r1, p.alpha), 'down');
+    if (p.Lw > 0) seg(p.Lt, p.Lt + p.Lw, () => r1, 'waist');
+    const z2 = p.Lt + Math.max(p.Lw, 0);
+    seg(z2, z2 + p.Lt, u => profR(1 - u, r0, r1, p.alpha), 'up');
+    return { rows, T: t, fed: p.vf * t, drawn: z2 + p.Lt, vmax: p.vf * R * R };
+  }
+
+  return { rng, accepts, spliceRay, profR, profZ, buildNodes, trace, simulate, ideal, findLmin, analyticLmin, rayPaths, brushProgram, brushPasses, drawProgram, interp, pct };
+})();
+
+
+const $ = id => document.getElementById(id);
+const F = (v, d) => (v == null || !isFinite(v)) ? '—' : v.toFixed(d == null ? 2 : d).replace('.', ',').replace('-', '−');
+const P = v => { if (!isFinite(v)) return '—'; const p = v * 100; return (p >= 99.95 ? '100' : p >= 99 ? F(p, 1) : F(p, 0)) + ' %'; };
+const val = id => { const el = $(id); const v = parseFloat(String(el.value).replace(',', '.').replace(/[\s−]/g, m => m === '−' ? '-' : '')); const box = el.closest('.in'); if (box) box.classList.toggle('bad', !isFinite(v)); return v; };
+const rv = name => { const el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
+const setR = (name, v) => { const el = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (el) el.checked = true; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtT = s => s < 120 ? F(s, 0) + ' с' : s < 7200 ? F(s / 60, 1) + ' мин' : F(s / 3600, 1) + ' ч';
+
+const COATS = [['1.000', 'воздух', 'без покрытия'], ['1.333', 'вода', 'вода'], ['1.360', 'фторакрилат', 'фторакрилат'], ['1.375', 'низкоинд. акрилат', 'низкоиндексный акрилат'], ['1.410', 'силикон', 'силикон'], ['1.480', 'станд. акрилат', 'стандартный акрилат'], ['1.700', 'полиимид', 'полиимид'], ['c', 'своё n', 'своё']];
+$('med').innerHTML = COATS.map(c => '<option value="' + c[0] + '">' + c[1] + '</option>').join('');
+$('rxc').innerHTML = COATS.filter(c => c[0] !== '1.333').map(c => '<option value="' + c[0] + '">' + c[1] + '</option>').join('');
+$('rxc').value = '1.480';
+const coatName = n => { const c = COATS.find(c => c[0] !== 'c' && Math.abs(+c[0] - n) < 1e-6); return c ? c[2] : 'покрытие с n ' + F(n, 3); };
+function linkSel(sel, inp) {
+  const fromInput = () => { const v = parseFloat(String($(inp).value).replace(',', '.')); const o = Array.from($(sel).options).find(o => o.value !== 'c' && Math.abs(+o.value - v) < 1e-6); $(sel).value = o ? o.value : 'c'; };
+  $(sel).addEventListener('change', () => { if ($(sel).value !== 'c') $(inp).value = $(sel).value; });
+  $(inp).addEventListener('input', fromInput);
+  return fromInput;
+}
+const syncMed = linkSel('med', 'next'), syncRxc = linkSel('rxc', 'rxn');
+const RXP = [
+  ['125|105|0.22|1.480', '105/125, NA 0,22, стандартный акрилат'],
+  ['125|105|0.22|1.700', '105/125, NA 0,22, полиимид'],
+  ['125|105|0.22|1.375', '105/125, NA 0,22, низкоиндексный акрилат'],
+  ['220|200|0.22|1.480', '200/220, NA 0,22, стандартный акрилат'],
+  ['220|200|0.22|1.700', '200/220, NA 0,22, полиимид'],
+  ['440|400|0.22|1.480', '400/440, NA 0,22, стандартный акрилат'],
+  ['440|400|0.22|1.700', '400/440, NA 0,22, полиимид'],
+  ['660|600|0.22|1.480', '600/660, NA 0,22, стандартный акрилат'],
+  ['660|600|0.22|1.700', '600/660, NA 0,22, полиимид'],
+  ['400|20|0.065|1.375', 'Двойная оболочка 20/400, NA 0,065, низкоиндексный акрилат'],
+  ['125|0|0|1.375', 'Бессердцевинное 125, низкоиндексный акрилат'],
+  ['125|0|0|1.000', 'Бессердцевинное 125, без покрытия']];
+$('rxp').innerHTML = '<option value="">свои значения</option><option value="same">как исходное волокно</option>' + RXP.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
+const IDS = ['D', 'd', 'dc', 'na', 'n', 'next', 'nac', 'alpha', 'tol', 'Lw', 'kz', 'Lt', 'w', 've', 'vs', 'vf', 'src', 'med', 'shape', 'preset', 'rx', 'rxc', 'rxn', 'rdc', 'rnac', 'rna', 'rxp', 'rD', 'rL'];
+const RADIOS = ['dir', 'guide', 'rig', 'scan'];
+const snap = () => { const s = {}; IDS.forEach(i => s[i] = $(i).value); RADIOS.forEach(r => s['r_' + r] = rv(r)); s.c_auto = $('auto').checked; return s; };
+const apply = s => { IDS.forEach(i => { if (s[i] != null) $(i).value = s[i]; }); RADIOS.forEach(r => { if (s['r_' + r]) setR(r, s['r_' + r]); }); if (s.c_auto != null) $('auto').checked = s.c_auto; };
+const DEFAULTS = snap();
+const KEY = 'taperCalc.v1';
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) apply(s); } catch (e) { }
+syncMed(); syncRxc();
+const num = id => parseFloat(String($(id).value).replace(',', '.'));
+const trim = v => String(+v.toFixed(2));
+function updGeo() {
+  const D = num('D'), dc = num('dc'), d = num('d');
+  if (!(D > 0) || !(d > 0)) { $('geoHint').textContent = ''; return; }
+  $('geoHint').textContent = 'D/d = ' + F(D / d, 2) + (dc > 0 && dc < D ? '; сердцевина — ' + F(dc / D * 100, 0) + ' % диаметра стекла, в перетяжке ' + F(d * dc / D, 1) + ' мкм.' : '; без сердцевины.');
+}
+const tnclOf = () => { const n = num('n'), na = num('nac'); return na > 0 && na < n ? Math.sqrt(n * n - na * na) : n; };
+function updTcna() { const ncl = tnclOf(), nc = num('next'); $('tcna').value = nc >= 1 && ncl > 1 ? String(+(nc < ncl ? Math.sqrt(ncl * ncl - nc * nc) : 0).toFixed(3)) : ''; }
+const nclOf = () => { const n = num('n'), dc = num('rdc'), na = num('rnac'); return dc > 0 && na > 0 && na < n ? Math.sqrt(n * n - na * na) : n; };
+function updRcna() {
+  const ncl = nclOf(), nc = num('rxn');
+  $('rcna').value = nc >= 1 && ncl > 1 ? String(+(nc < ncl ? Math.sqrt(ncl * ncl - nc * nc) : 0).toFixed(3)) : '';
+}
+function syncWaist() {
+  const D = num('D'), dc = num('dc'), d = num('d');
+  const has = D > 0 && dc > 0 && dc < D;
+  $('dcw').disabled = !has;
+  $('dcw').value = has && d > 0 ? trim(d * dc / D) : '';
+  updGeo();
+}
+syncWaist(); updRcna(); updTcna();
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch (e) { } };
+
+// ---------- small chart helpers ----------
+function ticks(a, b, n) {
+  const span = b - a; if (!(span > 0)) return [a];
+  const s0 = span / Math.max(n, 1), mag = Math.pow(10, Math.floor(Math.log10(s0))), f = s0 / mag;
+  const st = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + st * 1e-9; v += st) out.push(+v.toFixed(10));
+  return out;
+}
+function logTicks(a, b) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(a)); e <= Math.ceil(Math.log10(b)); e++)
+    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= a * 0.999 && v <= b * 1.001) out.push(v); }
+  return out;
+}
+const dec = v => v >= 10 ? 0 : v >= 1 ? 1 : 2;
+const figs = {};
+function bindFig(id, fn) {
+  const s = $(id); figs[id] = { s, fn, data: null };
+  const roFig = new ResizeObserver(() => { if (figs[id].data) fn(s, figs[id].data); });
+  roFig.observe(s);
+}
+function setFig(id, data) { figs[id].data = data; figs[id].fn(figs[id].s, data); }
+
+// ---------- taper picture ----------
+function drawTaper(s, st) {
+  const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
+  const narrow = W < 520;
+  const m = { l: narrow ? 12 : 64, r: narrow ? 12 : 64, t: 34, b: st.splice ? 62 : 40 };
+  const zs = st.nodes.zs, rs = st.nodes.rs, Zt = zs[zs.length - 1];
+  const sp = st.splice, coated = sp && sp.nc > 1.0001, Lsp = sp ? Math.max(sp.L, Zt * 0.04) : 0;
+  const Z = Zt + Lsp;
+  const rmax = Math.max(Math.max.apply(null, rs), sp ? sp.R * (coated ? 1.32 : 1) : 0);
+  const sx = (W - m.l - m.r) / Z, sy = (H - m.t - m.b) / 2 / rmax * 0.96;
+  const cy = m.t + (H - m.t - m.b) / 2;
+  const X = z => (m.l + z * sx).toFixed(1), Y = y => (cy - y * sy).toFixed(1);
+  const poly = (k) => zs.map((z, i) => X(z) + ',' + Y(rs[i] * k)).join(' ') + ' ' + zs.map((z, i) => X(z) + ',' + Y(-rs[i] * k)).reverse().join(' ');
+  let h = '<polygon class="glass" points="' + poly(1) + '"/>';
+  if (st.gfrac < 1) h += '<polygon class="coreP" points="' + poly(st.gfrac) + '"/>';
+  else if (st.cf > 0 && st.cf < 1) h += '<polygon class="coreP faint" points="' + poly(st.cf) + '"/>';
+  const lostPts = [];
+  if (sp) {
+    const rect = (y0, y1, cls) => '<rect class="' + cls + '" x="' + X(Zt) + '" width="' + (X(Z) - X(Zt)) + '" y="' + Y(y1) + '" height="' + (Y(y0) - Y(y1)) + '"/>';
+    if (coated) h += rect(sp.R, sp.R * 1.32, 'coat') + rect(-sp.R * 1.32, -sp.R, 'coat');
+    h += rect(-sp.R, sp.R, 'glass');
+    if (sp.rc > 0) h += rect(-sp.rc, sp.rc, 'coreP');
+    h += '<line class="splice" x1="' + X(Zt) + '" x2="' + X(Zt) + '" y1="' + Y(rmax) + '" y2="' + Y(-rmax) + '"/>';
+  }
+  h += '<line class="axis" x1="' + X(0) + '" x2="' + X(Z) + '" y1="' + cy + '" y2="' + cy + '"/>';
+  h += '<g class="' + (st.fresh ? 'anim' : '') + '">';
+  const pl = (pts, cls) => '<polyline pathLength="1" class="ray' + cls + '" points="' + pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '"/>';
+  for (const r of st.rays) {
+    h += pl(r.path, r.st !== 'out' ? ' lost' : '');
+    if (r.st !== 'out') { lostPts.push(r.path[r.path.length - 1]); continue; }
+    if (sp) {
+      const c = TP.spliceRay(Zt, r.x, r.dx, st.n, { ...sp, L: Lsp });
+      h += pl(c.pts, c.st === 'lost' ? ' lost' : c.st === 'clad' && sp.rc > 0 ? ' clad' : '');
+      if (c.st === 'lost') lostPts.push(c.pts[c.pts.length - 1]);
+    }
+  }
+  h += '</g>';
+  for (const p of lostPts) h += '<circle class="lostpt" r="3.5" cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '"/>';
+  if (sp) {
+    const yl = H - m.b + 17, cn = coatName(sp.nc), half = (X(Z) - X(Zt)) / 2;
+    h += '<text class="lbl" x="' + X(Zt) + '" y="' + yl + '" text-anchor="middle">сварка</text>';
+    if (coated && half - cn.length * 3.7 > 34) h += '<text x="' + (+X(Zt) + half) + '" y="' + yl + '" text-anchor="middle">' + esc(cn) + '</text>';
+  }
+  const yb = H - 40;
+  const tk = ticks(0, Z, narrow ? 4 : 8), tstep = tk.length > 1 ? tk[1] - tk[0] : Z, tdec = tstep >= 1 ? 0 : tstep >= 0.1 ? 1 : 2;
+  h += '<line class="base" x1="' + X(0) + '" x2="' + X(Z) + '" y1="' + (yb + 6) + '" y2="' + (yb + 6) + '"/>';
+  for (const v of tk) h += '<line class="tick" x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (yb + 6) + '" y2="' + (yb + 11) + '"/><text x="' + X(v) + '" y="' + (yb + 26) + '" text-anchor="middle">' + F(v, tdec) + '</text>';
+  h += '<text x="' + (W - 6) + '" y="' + (yb + 26) + '" text-anchor="end">' + (narrow ? 'мм' : 'z, мм') + '</text>';
+  h += '<text class="lbl" x="' + m.l + '" y="20">вход · NA ' + F(st.NAin, 3) + '</text>';
+  h += '<text class="lbl-cr" x="' + (W - m.r) + '" y="20" text-anchor="end">' + (sp ? 'после тейпера' : 'выход') + ' · NA ' + F(st.NAout, 3) + '</text>';
+  if (!narrow) {
+    h += '<text class="lbl-pr" x="' + (m.l - 8) + '" y="' + (cy + 5) + '" text-anchor="end">Ø' + F(st.dIn, 0) + '</text>';
+    h += '<text class="lbl-pr" x="' + (W - m.r + 8) + '" y="' + (cy + 5) + '">Ø' + F(sp ? sp.D : st.dOut, 0) + '</text>';
+  }
+  if (st.dir === 'bi' || narrow || st.Lw > 0) {
+    const rw = Math.min.apply(null, rs);
+    const iw = rs.findIndex(v => Math.abs(v - rw) < rw * 1e-9), jw = rs.length - 1 - rs.slice().reverse().findIndex(v => Math.abs(v - rw) < rw * 1e-9);
+    const zw = jw > iw ? (zs[iw] + zs[jw]) / 2 : (st.dir === 'down' ? Zt * 0.86 : st.dir === 'up' ? Zt * 0.14 : zs[iw]);
+    h += '<text class="lbl-pr" x="' + X(Math.min(zw, Z)) + '" y="' + (+Y(-rw) + 22) + '" text-anchor="middle">Ø' + F(st.dW, 0) + ' мкм' + (st.Lw > 0 && !narrow ? ' · перетяжка ' + F(st.Lw, dec(st.Lw)) + ' мм' : '') + '</text>';
+  }
+  s.innerHTML = h;
+  st.fresh = false;
+  $('capT').textContent = 'Стекло ' + F(st.D, 0) + ' → ' + F(st.dW, dec(st.dW)) + ' мкм' + (st.cf > 0 && st.cf < 1 ? ', сердцевина ' + F(st.D * st.cf, dec(st.D * st.cf)) + ' → ' + F(st.dW * st.cf, dec(st.dW * st.cf)) + ' мкм' + (st.gfrac < 1 ? '' : ' (бледная, свет держит всё стекло)') : '') + '. Меридиональные лучи; поперечный масштаб растянут примерно в ' + F(Math.max(sy / sx, 1), 0) + ' раз. Пунктир с кружком — потерянный луч.' + (sp ? ' Приварено: стекло Ø' + F(sp.D, 0) + (sp.dc > 0 ? ', сердцевина Ø' + F(sp.dc, 0) + ' мкм, NA ' + F(sp.na, 2) : ' мкм без сердцевины') + ', ' + coatName(sp.nc) + ', ' + F(sp.L, dec(sp.L)) + ' мм. Красные лучи идут в сердцевине, жёлтые — по оболочке.' : '');
+}
+
+// ---------- NA vs length chart ----------
+function drawLen(s, st) {
+  const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
+  const narrow = W < 520;
+  const m = { l: narrow ? 46 : 56, r: 16, t: 30, b: 42 }, gap = 44;
+  const ph = H - m.t - m.b - gap, h1 = ph * 0.6, h2 = ph - h1;
+  const sc = st.scan, xs = sc.map(p => p.Lt);
+  const x0 = Math.min(xs[0], st.Lt) / 1.12, x1 = Math.max(xs[xs.length - 1], st.Lt) * 1.12;
+  const lx0 = Math.log(x0), lx1 = Math.log(x1);
+  const X = v => m.l + (Math.log(v) - lx0) / (lx1 - lx0) * (W - m.l - m.r);
+  const ref = st.ref.NA99, tol = st.tol;
+  if (!isFinite(ref)) { s.innerHTML = '<text class="lbl" x="20" y="34">Нет прошедших лучей — проверьте NA и перетяжку</text>'; return; }
+  const nas = sc.map(p => p.NA99).filter(isFinite);
+  const yLo = Math.min(ref * 0.9, Math.min.apply(null, nas) * 0.98);
+  const yHi = Math.max(ref * (1 + tol) * 1.15, Math.min(Math.max.apply(null, nas), ref * 2)) * 1.03;
+  const Y1 = v => m.t + h1 - (Math.min(Math.max(v, yLo), yHi) - yLo) / (yHi - yLo) * h1;
+  const ts = sc.map(p => p.Td);
+  const tHi = 1;
+  let tLo = Math.min(Math.min.apply(null, ts), st.ref.Td) - 0.03; tLo = Math.max(0, Math.min(tLo, 0.95));
+  const top2 = m.t + h1 + gap;
+  const Y2 = v => top2 + h2 - (v - tLo) / (tHi - tLo) * h2;
+  let h = '';
+  // y grids
+  for (const v of ticks(yLo, yHi, 4)) h += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y1(v) + '" y2="' + Y1(v) + '"/><text x="' + (m.l - 6) + '" y="' + (Y1(v) + 4) + '" text-anchor="end">' + F(v, 2) + '</text>';
+  for (const v of ticks(tLo * 100, 100, 3)) h += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y2(v / 100) + '" y2="' + Y2(v / 100) + '"/><text x="' + (m.l - 6) + '" y="' + (Y2(v / 100) + 4) + '" text-anchor="end">' + F(v, 0) + '</text>';
+  h += '<rect class="band-ok" x="' + m.l + '" width="' + (W - m.l - m.r) + '" y="' + Y1(ref * (1 + tol)) + '" height="' + (Y1(ref) - Y1(ref * (1 + tol))) + '"/>';
+  h += '<line class="refl" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y1(ref) + '" y2="' + Y1(ref) + '"/>';
+  h += '<line class="refl" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y2(st.ref.Td) + '" y2="' + Y2(st.ref.Td) + '"/>';
+  h += '<polyline class="ser" points="' + sc.map(p => X(p.Lt).toFixed(1) + ',' + Y1(p.NA99).toFixed(1)).join(' ') + '"/>';
+  h += '<polyline class="ser" points="' + sc.map(p => X(p.Lt).toFixed(1) + ',' + Y2(p.Td).toFixed(1)).join(' ') + '"/>';
+  for (const p of sc) {
+    h += '<circle class="' + (p.ok ? 'pt-ok' : 'pt-no') + '" r="4" cx="' + X(p.Lt).toFixed(1) + '" cy="' + Y1(p.NA99).toFixed(1) + '"/>';
+    h += '<circle class="' + (p.ok ? 'pt-ok' : 'pt-no') + '" r="3.2" cx="' + X(p.Lt).toFixed(1) + '" cy="' + Y2(p.Td).toFixed(1) + '"/>';
+  }
+  const yA = m.t, yB = top2 + h2;
+  const marks = [];
+  if (isFinite(st.Lmin)) marks.push({ x: X(st.Lmin), cls: 'vmin', t: 'мин. ' + F(st.Lmin, dec(st.Lmin)) + ' мм', tc: 'lbl-pr' });
+  marks.push({ x: X(st.Lt), cls: 'vsel', t: 'выбрано ' + F(st.Lt, dec(st.Lt)), tc: 'lbl' });
+  const both = marks.length === 2;
+  marks.forEach((mk, i) => {
+    h += '<line class="' + mk.cls + '" x1="' + mk.x + '" x2="' + mk.x + '" y1="' + yA + '" y2="' + yB + '"/>';
+    const other = both ? marks[1 - i].x : null;
+    // place the label on the side away from the other marker, if it fits
+    let right = other == null ? mk.x < W - 130 : mk.x >= other;
+    if (right && mk.x > W - 120) right = false;
+    if (!right && mk.x < m.l + 110) right = true;
+    const yy = yA + 16 + (both && i === 1 && Math.abs(marks[0].x - mk.x) < 150 && ((right && marks[0].x > mk.x) || (!right && marks[0].x < mk.x)) ? 18 : 0);
+    h += '<text class="' + mk.tc + '" x="' + (mk.x + (right ? 6 : -6)) + '" y="' + yy + '" text-anchor="' + (right ? 'start' : 'end') + '">' + mk.t + '</text>';
+  });
+  h += '<text class="lbl-pr" x="' + (W - m.r - 4) + '" y="' + (Y1(ref) + 17) + '" text-anchor="end">предел ' + F(ref, 3) + '</text>';
+  h += '<text class="lbl" x="' + m.l + '" y="' + (m.t - 12) + '">NA на выходе, 99 % мощности</text>';
+  h += '<text class="lbl" x="' + m.l + '" y="' + (top2 - 12) + '">До приёмника, %</text>';
+  const xb = H - m.b;
+  h += '<line class="base" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + xb + '" y2="' + xb + '"/>';
+  let lt = logTicks(x0, x1); if (narrow && lt.length > 5) lt = lt.filter((v, i) => i % 2 === 0);
+  for (const v of lt) h += '<line class="tick" x1="' + X(v) + '" x2="' + X(v) + '" y1="' + xb + '" y2="' + (xb + 5) + '"/><text x="' + X(v) + '" y="' + (xb + 20) + '" text-anchor="middle">' + F(v, v < 1 ? (v < 0.1 ? 2 : 1) : 0) + '</text>';
+  h += '<text x="' + (W - m.r) + '" y="' + (H - 4) + '" text-anchor="end">длина перехода, мм (лог. шкала)</text>';
+  s.innerHTML = h;
+}
+
+// ---------- pulling chart ----------
+function drawPull(s, st) {
+  const W = s.clientWidth, H = s.clientHeight; if (W < 20 || H < 20) return;
+  const m = { l: 56, r: 16, t: 30, b: 40 }, gap = 44;
+  const ph = H - m.t - m.b - gap, h1 = ph / 2, h2 = ph / 2;
+  const T = st.t[st.t.length - 1] || 1, useMin = T > 300, k = useMin ? 1 / 60 : 1;
+  const X = v => m.l + v / T * (W - m.l - m.r);
+  const rng = a => { let lo = Math.min.apply(null, a), hi = Math.max.apply(null, a); if (hi - lo < 1e-9) { lo = lo * 0.8; hi = hi * 1.2 + 1e-9; } const pad = (hi - lo) * 0.08; return [Math.max(0, lo - pad), hi + pad]; };
+  const [a1, b1] = rng(st.y1), [a2, b2] = rng(st.y2);
+  const top2 = m.t + h1 + gap;
+  const Y1 = v => m.t + h1 - (v - a1) / (b1 - a1) * h1, Y2 = v => top2 + h2 - (v - a2) / (b2 - a2) * h2;
+  let h = '';
+  for (const v of ticks(a1, b1, 3)) h += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y1(v) + '" y2="' + Y1(v) + '"/><text x="' + (m.l - 6) + '" y="' + (Y1(v) + 4) + '" text-anchor="end">' + F(v, st.d1) + '</text>';
+  for (const v of ticks(a2, b2, 3)) h += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y2(v) + '" y2="' + Y2(v) + '"/><text x="' + (m.l - 6) + '" y="' + (Y2(v) + 4) + '" text-anchor="end">' + F(v, 0) + '</text>';
+  const line = (Y, ys) => st.t.map((t, i) => X(t).toFixed(1) + ',' + Y(ys[i]).toFixed(1)).join(' ');
+  h += '<polyline class="ser-pr" points="' + line(Y1, st.y1) + '"/>';
+  h += '<polyline class="ser-cr" points="' + line(Y2, st.y2) + '"/>';
+  h += '<text class="lbl" x="' + m.l + '" y="' + (m.t - 12) + '">' + esc(st.l1) + '</text>';
+  h += '<text class="lbl" x="' + m.l + '" y="' + (top2 - 12) + '">' + esc(st.l2) + '</text>';
+  const xb = H - m.b;
+  h += '<line class="base" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + xb + '" y2="' + xb + '"/>';
+  for (const v of ticks(0, T * k, W < 520 ? 4 : 7)) h += '<line class="tick" x1="' + X(v / k) + '" x2="' + X(v / k) + '" y1="' + xb + '" y2="' + (xb + 5) + '"/><text x="' + X(v / k) + '" y="' + (xb + 20) + '" text-anchor="middle">' + F(v, 0) + '</text>';
+  h += '<text x="' + (W - m.r) + '" y="' + (H - 4) + '" text-anchor="end">время, ' + (useMin ? 'мин' : 'с') + '</text>';
+  s.innerHTML = h;
+}
+
+bindFig('svgT', drawTaper); bindFig('svgL', drawLen); bindFig('svgP', drawPull);
+
+// ---------- UI sync ----------
+function sync() {
+  const g = rv('guide'), rig = rv('rig');
+  document.body.dataset.guide = g; document.body.dataset.rig = rig; document.body.dataset.rx = $('rx').value;
+  const stat = rig === 'static';
+  $('Lt').disabled = $('auto').checked || stat;
+  $('kz').disabled = !$('auto').checked || stat;
+  $('shape').disabled = stat; $('alpha').disabled = stat; $('Lw').disabled = stat; $('auto').disabled = stat;
+}
+let timer = null, lastKey = '', lastFind = null, csv = { name: 'taper.csv', text: '' };
+function schedule() { sync(); $('state').textContent = 'Считаю…'; clearTimeout(timer); timer = setTimeout(run, 140); }
+
+const li = (cls, t) => '<li class="' + cls + '">' + t + '</li>';
+
+function run() {
+  store();
+  const g = rv('guide'), dir = rv('dir'), rig = rv('rig'), src = $('src').value;
+  const D = val('D') / 1000, d = val('d') / 1000, NAin = val('na'), n = val('n');
+  const nx = val('next'), dc = val('dc') / 1000, nac = val('nac');
+  let alpha = val('alpha'); const tol = val('tol') / 100, Lw = val('Lw'), kz = val('kz'), LtIn = val('Lt');
+  const w = val('w'), ve = val('ve'), vs = val('vs'), vf = val('vf');
+  const errs = [];
+  if (!(D > 0) || !(d > 0)) errs.push('Укажите диаметры D и d больше нуля.');
+  else if (d >= D) errs.push('Диаметр перетяжки d должен быть меньше D.');
+  if (!(NAin > 0)) errs.push('NA на входе должна быть больше нуля.');
+  if (!(n > 1)) errs.push('Показатель преломления стекла должен быть больше 1.');
+  else if (NAin >= n) errs.push('NA на входе не может превышать n стекла.');
+  let NAg, gfrac = 1;
+  if (g === 'core') {
+    NAg = nac; gfrac = dc / D;
+    if (!(dc > 0) || !(dc < D)) errs.push('Диаметр сердцевины должен быть больше нуля и меньше диаметра по стеклу.');
+    if (!(nac > 0) || nac >= n) errs.push('Укажите NA сердцевины (больше 0 и меньше n).');
+  } else {
+    if (!(nx >= 1)) errs.push('n покрытия должен быть не меньше 1.');
+    NAg = Math.sqrt(Math.max(n * n - nx * nx, 0));
+    if (nx >= 1 && !(NAg > 0)) errs.push('Покрытие на тейпере (' + coatName(nx) + ', n ' + F(nx, 3) + ') не ниже n стекла: свет уходит в покрытие, и стекло его не держит. Снимите покрытие с тейпера, возьмите низкоиндексное или выберите «Сердцевина».');
+  }
+  if (!(tol > 0)) errs.push('Допуск по NA должен быть больше нуля.');
+  if (rig === 'static') alpha = 0;
+  else if (!isFinite(alpha) || alpha < -3 || alpha > 0.9) errs.push('α должен быть от −3 до 0,9.');
+  if (!(w > 0)) errs.push('Ширина зоны нагрева должна быть больше нуля.');
+  if (rig !== 'static' && !(Lw >= 0)) errs.push('Длина перетяжки не может быть отрицательной.');
+  if (rig !== 'static' && $('auto').checked && !(kz >= 1)) errs.push('Запас должен быть не меньше 1.');
+  if (rig !== 'static' && !$('auto').checked && !(LtIn > 0)) errs.push('Длина перехода должна быть больше нуля.');
+  const rxT = $('rx').value;
+  let splice = null;
+  let rx = { naAll: 1, rCore: 0, naCore: 0 }, rxWhy = 'свет с NA > 1 не выходит из плоского торца в воздух';
+  if (rxT === 'na') {
+    const a = val('rna'); if (!(a > 0)) errs.push('Укажите NA приёмника больше нуля.');
+    rx = { naAll: a, rCore: 0, naCore: 0 }; rxWhy = 'приёмник принимает только NA ≤ ' + F(a, 2);
+    $('rxHint').textContent = 'Принимается NA ≤ ' + F(a, 2) + ' со всего торца.';
+  } else if (rxT === 'fiber') {
+    const nc = val('rxn'), rD = val('rD') / 1000, rdc = val('rdc') / 1000, rnac = val('rnac'), rL = val('rL');
+    if (!(nc >= 1)) errs.push('n покрытия приваренного волокна должен быть не меньше 1.');
+    if (!(rD > 0)) errs.push('Укажите диаметр стекла приваренного волокна.');
+    if (!(rdc >= 0) || rdc >= rD) errs.push('Сердцевина приваренного волокна должна быть от 0 до диаметра его стекла.');
+    if (rdc > 0 && !(rnac > 0 && rnac < n)) errs.push('Укажите NA сердцевины приваренного волокна (больше 0 и меньше n).');
+    if (!(rL >= 0)) errs.push('Длина приваренного отрезка не может быть отрицательной.');
+    const hasCore = rdc > 0, ncl = hasCore && rnac > 0 && rnac < n ? Math.sqrt(n * n - rnac * rnac) : n;
+    const naCl = nc < ncl ? Math.sqrt(ncl * ncl - nc * nc) : 0, naCoreClad = nc < n ? Math.sqrt(n * n - nc * nc) : 0;
+    rx = { split: true, rCore: hasCore ? rdc / 2 : 0, naCore: hasCore ? rnac : 0, rGlass: rD / 2, naClad: naCl, naCoreClad };
+    splice = { L: rL, R: rD / 2, rc: hasCore ? rdc / 2 : 0, naCore: hasCore ? rnac : 0, naCl, naCoreClad, nc, D: rD * 1000, dc: rdc * 1000, na: rnac };
+    const why = [];
+    const dOutG = (dir === 'down' ? d : D) * (g === 'core' ? dc / D : 1);
+    if (dOutG > rD + 1e-9) why.push('выход тейпера Ø' + F(dOutG * 1000, 0) + ' мкм шире стекла волокна Ø' + F(rD * 1000, 0) + ' мкм — край теряется на стыке');
+    why.push(naCl > 0 ? 'отражающая оболочка в покрытии «' + coatName(nc) + '» держит только NA ≤ ' + F(naCl, 2) : '«' + coatName(nc) + '» снимает свет оболочки' + (hasCore ? ', а сердцевина Ø' + F(rdc * 1000, 0) + ' мкм держит только NA ≤ ' + F(rnac, 2) : ''));
+    rxWhy = why.join('; ');
+    $('rxHint').innerHTML = (hasCore ? 'Отражающая оболочка: n<sub>обол</sub> = √(n² − NA²) = <b>' + F(ncl, 4) + '</b>, Δn = ' + F(n - ncl, 4) + '. ' : 'Без сердцевины свет держит всё стекло. ')
+      + (naCl > 0 ? 'NA ' + (hasCore ? 'оболочки' : 'стекла') + ' по покрытию: √(n' + (hasCore ? '<sub>обол</sub>' : '') + '² − n<sub>покр</sub>²) = <b>' + F(naCl, 3) + '</b>.' : 'Покрытие с n не ниже ' + (hasCore ? 'оболочки' : 'стекла') + ' снимает свет оболочки: остаётся только свет в сердцевине.');
+  } else $('rxHint').textContent = 'Из торца в воздух выходит свет с NA ≤ 1.';
+  $('nLbl').textContent = g === 'core' ? 'n сердцевины' : 'n стекла';
+  if (g === 'core') {
+    const ncl = (n > 0 && nac > 0 && nac < n) ? Math.sqrt(n * n - nac * nac) : NaN;
+    const naOb = isFinite(ncl) && nx >= 1 && nx < ncl ? Math.sqrt(ncl * ncl - nx * nx) : 0;
+    $('ngHint').innerHTML = isFinite(ncl) ? 'Отражающая оболочка стекло–стекло: n<sub>обол</sub> = √(n² − NA²) = <b>' + F(ncl, 4) + '</b>, Δn = ' + F(n - ncl, 4) + '. ' + (naOb > 0 ? 'NA оболочки = √(n<sub>обол</sub>² − n<sub>покр</sub>²): свет, вышедший из сердцевины, держится оболочкой до NA ' + F(naOb, 3) + ', но в расчёт сердцевины не входит.' : 'Покрытие с n не ниже оболочки снимает свет, вышедший из сердцевины.') : 'Для расчёта n оболочки нужна NA сердцевины меньше n.';
+  } else $('ngHint').textContent = isFinite(NAg) && NAg > 0 ? 'NA волновода: ' + F(NAg, 3) + (NAg > 1 ? ' (больше 1: в стекле держатся почти любые углы)' : '') : '';
+  if (errs.length) {
+    $('msgs').innerHTML = errs.map(e => li('bad', esc(e))).join(''); $('state').textContent = '';
+    ['kNA', 'kT', 'kL', 'kLt'].forEach(i => $(i).textContent = '—'); ['kNAs', 'kTs', 'kLs', 'kLts'].forEach(i => $(i).textContent = '');
+    $('bar').textContent = 'Исправьте ввод'; $('pmsgs').innerHTML = li('warn', 'Программа вытяжки появится после исправления ввода выше.'); clearPull();
+    return;
+  }
+  const R = D / d;
+  let Lt, LwE = Lw;
+  if (rig === 'static') { Lt = w * Math.log(R); LwE = w; }
+  const o = { D, d, NAin, n, NAg, gfrac, src, dir, alpha, Lw: LwE, tol, rx };
+  const key = JSON.stringify(o);
+  if (key !== lastKey) { lastFind = TP.findLmin(o, 1500); lastKey = key; }
+  const fm = lastFind, Lmin = fm.Lmin;
+  if (rig !== 'static') Lt = $('auto').checked ? (isFinite(Lmin) ? Lmin : fm.est) * kz : LtIn;
+  if ($('auto').checked || rig === 'static') $('Lt').value = F(Lt, Lt < 10 ? 2 : 1).replace('−', '-');
+  const sim = TP.simulate(o, Lt, 4000, 99);
+  const id = TP.ideal(o);
+  const nodes = TP.buildNodes({ ...o, Lt });
+  let Om = 0; for (let i = 1; i < nodes.zs.length; i++) Om = Math.max(Om, Math.abs((nodes.rs[i] - nodes.rs[i - 1]) / (nodes.zs[i] - nodes.zs[i - 1])));
+  Om = Math.atan(Om);
+  const NAthick = dir === 'up' ? NAin / R : NAin;
+  const th = Math.asin(Math.min(NAthick / n, 1));
+  const NAform = dir === 'down' ? NAin * R : dir === 'up' ? NAin / R : NAin;
+  const an = TP.analyticLmin(o);
+
+  // KPIs
+  $('kNA').textContent = F(sim.NA99, 3);
+  $('kNAs').textContent = '99 % мощности · NA·D/d = ' + F(NAform, 3) + (id.lossless ? '' : ', с потерями до ' + F(id.NAmax, 3));
+  $('kT').textContent = P(sim.Td);
+  $('kTs').textContent = (splice ? (splice.rc > 0 ? 'в сердцевине ' + P(sim.Tcore) + ', в оболочке ' + P(Math.max(0, sim.Td - sim.Tcore)) : 'волокно без сердцевины') + ' · ' : '') + 'в конусе ' + P(sim.T) + (sim.ref.Td < 0.995 ? ' · предел ' + P(sim.ref.Td) : '');
+  $('kL').textContent = isFinite(Lmin) ? F(Lmin, dec(Lmin)) + ' мм' : '—';
+  $('kLs').textContent = 'оценка по крайнему лучу ≈ ' + F(an.L, dec(an.L)) + ' мм';
+  $('kLt').textContent = F(Lt, dec(Lt)) + ' мм';
+  $('kLts').textContent = 'угол конуса до ' + F(Om * 1000, Om * 1000 < 10 ? 1 : 0) + ' мрад (' + F(Om * 180 / Math.PI, 2) + '°), Ω/θ = ' + F(Om / th, 2);
+  $('bar').innerHTML = '<span>NA вых <b>' + F(sim.NA99, 3) + '</b></span><span>приём ' + P(sim.Td) + '</span><span>L мин ' + (isFinite(Lmin) ? F(Lmin, dec(Lmin)) : '—') + '</span><span>L ' + F(Lt, dec(Lt)) + ' мм</span>';
+
+  // messages
+  const ms = [];
+  if (NAin > NAg + 1e-9) ms.push(li('bad', 'Входная NA ' + F(NAin, 3) + ' больше, чем держит ' + (g === 'core' ? 'сердцевина' : 'волновод') + ' (' + F(NAg, 3) + '): часть света теряется уже на входе.'));
+  if (!id.lossless && dir !== 'up' && NAin <= NAg) {
+    const dmin = D * NAin / NAg * 1000;
+    ms.push(li('warn', 'Перетяжка тоньше предела яркости: свет с NA выше ' + F(id.clipIn, 3) + (g === 'core' ? ' уходит из сердцевины в оболочку' : ' теряется') + ' при любой длине конуса. Без потерь нужно d ≥ ' + F(dmin, 1) + ' мкм по стеклу' + (dc > 0 && dc < D ? ' (сердцевина ≥ ' + F(dmin * dc / D, 1) + ' мкм)' : '') + '.'));
+  }
+  if (sim.ref.T - sim.ref.Td > 0.005) ms.push(li('warn', 'Даже при плавном конусе до приёмника дойдёт не больше ' + P(sim.ref.Td) + ': ' + rxWhy + '.'));
+  if (splice && splice.rc > 0 && sim.Td - sim.Tcore > 0.01) ms.push(li('', P(sim.Td - sim.Tcore) + ' света идёт по оболочке приваренного волокна: его держит покрытие «' + coatName(splice.nc) + '». Если нужен только свет в сердцевине, оболочечный свет придётся снять (стриппер, высокоиндексный клей).'));
+  if (isFinite(Lmin)) {
+    if (Lt < Lmin * 0.999) ms.push(li('bad', 'Переход ' + F(Lt, dec(Lt)) + ' мм короче минимального ' + F(Lmin, dec(Lmin)) + ' мм: NA (99 %) на выходе ' + F(sim.NA99, 3) + ' вместо ' + F(sim.ref.NA99, 3) + (sim.ref.Td - sim.Td > 0.005 ? ', до приёмника доходит ' + P(sim.Td) + ' вместо ' + P(sim.ref.Td) : ', приёмник пока принимает всё') + '.' + (rig === 'static' ? ' Как это исправить — в программе вытяжки ниже.' : '')));
+    else ms.push(li('', 'Переход ' + F(Lt, dec(Lt)) + ' мм работает: NA (99 %) превышает предел яркости на ' + F(Math.max(0, (sim.NA99 / sim.ref.NA99 - 1) * 100), 1) + ' % при допуске ' + F(tol * 100, 0) + ' %, до приёмника доходит ' + P(sim.Td) + '.'));
+  } else ms.push(li('warn', 'До ' + F(fm.scan[fm.scan.length - 1].Lt, 0) + ' мм критерий не выполнился; длина взята по аналитической оценке.'));
+  if (dir === 'up') ms.push(li('', 'Свет вводится в тонкий торец Ø' + F(d * 1000, 0) + ' мкм; NA уменьшается в ' + F(R, 2) + ' раза.'));
+  $('msgs').innerHTML = ms.join('');
+  $('state').textContent = '';
+
+  // picture
+  const rp = TP.rayPaths(o, Lt, 8);
+  const dIn = dir === 'up' ? d : D, dOut = dir === 'down' ? d : D;
+  setFig('svgT', { nodes: rp.nodes, rays: rp.rays.map(r => ({ path: r.path, st: r.st, x: r.x, dx: r.dx })), splice, n, gfrac, cf: dc > 0 && dc < D ? dc / D : 0, NAin, NAout: sim.NA99, dIn: dIn * 1000, dOut: dOut * 1000, dW: d * 1000, D: D * 1000, dir, Lw: LwE, fresh: true });
+
+  // length chart
+  setFig('svgL', { scan: fm.scan, ref: fm.scan[0].ref, tol, Lmin, Lt });
+  $('lenTxt').innerHTML = 'Для этих параметров угол лучей в толстой части θ = ' + F(th * 1000, 0) + ' мрад. Трассировка даёт минимальный переход <b>' + (isFinite(Lmin) ? F(Lmin, dec(Lmin)) + ' мм' : '—') + '</b>; аналитическая оценка для прямого конуса по самому крайнему лучу — ' + F(an.L, dec(an.L)) + ' мм (угол Ω ≤ ' + F(an.Omega * 1000, 1) + ' мрад). Длиннее — безопаснее, но растёт время вытяжки.';
+  const shapeName = { '-0.5': 'линейный', '0': 'экспонента', '-1': 'плавный' }[String(alpha)] || 'α = ' + F(alpha, 2);
+  $('shapeHint').textContent = rig === 'static' ? 'Неподвижный нагрев даёт только экспоненту: переход = w·ln(D/d) = ' + F(Lt, 2) + ' мм, перетяжка = w.' : 'Профиль: ' + shapeName + '. Чем меньше α, тем плавнее вход в толстой части.';
+
+  pull({ D, d, R, Lt, Lw: LwE, alpha, w, ve, vs, vf, rig, scan: rv('scan'), Lmin });
+}
+
+function pull(p) {
+  const ms = [];
+  let st = null, rows = [], head = [], csvRows = [], csvHead = [];
+  $('pNl').textContent = 'Проходов';
+  if (p.rig === 'brush') {
+    if (!(p.ve > 0) || !(p.vs > 0)) { $('pmsgs').innerHTML = li('bad', 'Укажите скорости растяжения и сканирования больше нуля.'); return; }
+    if (p.Lw < p.w) ms.push(li('bad', 'Длина перетяжки ' + F(p.Lw, 1) + ' мм меньше ширины зоны нагрева ' + F(p.w, 1) + ' мм: в конце зона нагрева не может быть короче нагревателя. Увеличьте перетяжку.'));
+    const bp = TP.brushProgram({ D: p.D, d: p.d, Lt: p.Lt, Lw: Math.max(p.Lw, 1e-3), alpha: p.alpha });
+    if (bp.Lmin < p.w - 1e-6 && p.Lw >= p.w) ms.push(li('bad', 'При такой форме зона нагрева по ходу вытяжки должна сжаться до ' + F(bp.Lmin, 2) + ' мм, это меньше нагревателя. Увеличьте длину перетяжки или перехода, либо возьмите профиль с меньшим α.'));
+    if (ms.length) { $('pmsgs').innerHTML = ms.join(''); clearPull(); return; }
+    const ps = TP.brushPasses(bp, { wh: p.w, ve: p.ve, vs: p.vs });
+    const T = ps.length ? ps[ps.length - 1].t1 : 0;
+    const car = p.scan === 'car';
+    $('pT').textContent = fmtT(T); $('pTs').textContent = 'при растяжении ' + F(p.ve, 3) + ' мм/с';
+    $('pXl').textContent = 'Удлинение'; $('pX').textContent = F(bp.xTot, 2) + ' мм'; $('pXs').textContent = 'каждая каретка наружу на ' + F(bp.xTot / 2, 2) + ' мм';
+    $('pN').textContent = String(ps.length); $('pNs').textContent = 'размах от ' + F(bp.L0 - p.w, 2) + ' до ' + F(bp.Lend - p.w, 2) + ' мм';
+    const a = p.vs - p.ve / 2, b = p.vs + p.ve / 2;
+    $('speeds').innerHTML = car
+      ? 'Проход вправо: левая каретка <b>+' + F(a, 3) + '</b>, правая <b>+' + F(b, 3) + '</b>. Проход влево: левая <b>−' + F(b, 3) + '</b>, правая <b>−' + F(a, 3) + '</b>. Нагреватель неподвижен.'
+      : 'Каретки расходятся: левая <b>−' + F(p.ve / 2, 3) + '</b>, правая <b>+' + F(p.ve / 2, 3) + '</b> всё время. Нагреватель ходит <b>±' + F(p.vs, 2) + '</b> с размахом из таблицы.';
+    const perPass = p.ve * (bp.L0 - p.w) / p.vs;
+    if (p.ve / p.vs > 0.05) ms.push(li('warn', 'Удлинение за проход велико (≈' + F(perPass, 3) + ' мм): модель равномерного нагрева хуже работает. Уменьшите скорость растяжения или увеличьте скорость сканирования.'));
+    ms.push(li('', 'Зона нагрева меняется от ' + F(bp.L0, 2) + ' мм в начале до ' + F(bp.Lend, 2) + ' мм в конце; размах сканирования = зона − ширина нагревателя.'));
+    st = { t: [0].concat(ps.map(q => q.t1)), y1: [bp.L0].concat(ps.map(q => q.L)), y2: [p.D * 1000].concat(ps.map(q => q.dW * 1000)), l1: 'Зона нагрева, мм', l2: 'Диаметр перетяжки, мкм', d1: 1 };
+    head = ['№', 't, с', 'ход', 'размах, мм', 'удлин., мм', 'd, мкм', car ? 'v лев.' : 'v нагр.', car ? 'v прав.' : 'v кар.'];
+    rows = ps.map(q => {
+      const dirS = q.kind === 'static' ? 'стоит' : q.sgn > 0 ? '→' : '←';
+      const vl = car ? q.sgn * p.vs - p.ve / 2 : q.sgn * p.vs;
+      const vr = car ? F(q.sgn * p.vs + p.ve / 2, 3) : '±' + F(p.ve / 2, 3);
+      return [q.k, F(q.t0, 1), dirS, F(q.kind === 'static' ? 0 : Math.abs(q.c1 - q.c0), 2), F(q.x, 3), F(q.dW * 1000, 1), F(vl, 3), vr];
+    });
+    csvHead = ['pass', 't_start_s', 't_end_s', 'scan_dir', 'travel_mm', 'hot_zone_mm', 'elongation_mm', 'waist_um', 'left_pos_mm', 'right_pos_mm', 'heater_pos_mm', 'v_left_mm_s', 'v_right_mm_s', 'v_heater_mm_s'];
+    csvRows = ps.map(q => {
+      const lp = car ? q.c1 - q.x / 2 : -q.x / 2, rp = car ? q.c1 + q.x / 2 : q.x / 2, hp = car ? 0 : q.c1;
+      const vl = car ? q.sgn * p.vs - p.ve / 2 : -p.ve / 2, vr = car ? q.sgn * p.vs + p.ve / 2 : p.ve / 2, vh = car ? 0 : q.sgn * p.vs;
+      return [q.k, q.t0.toFixed(2), q.t1.toFixed(2), q.sgn, Math.abs(q.c1 - q.c0).toFixed(4), q.L.toFixed(4), q.x.toFixed(4), (q.dW * 1000).toFixed(2), lp.toFixed(4), rp.toFixed(4), hp.toFixed(4), vl.toFixed(4), vr.toFixed(4), vh.toFixed(4)];
+    });
+    csv.name = 'taper_brush.csv';
+  } else if (p.rig === 'static') {
+    if (!(p.ve > 0)) { $('pmsgs').innerHTML = li('bad', 'Укажите скорость растяжения больше нуля.'); clearPull(); return; }
+    const x = 2 * p.w * Math.log(p.R), T = x / p.ve;
+    $('pT').textContent = fmtT(T); $('pTs').textContent = 'при растяжении ' + F(p.ve, 3) + ' мм/с';
+    $('pXl').textContent = 'Удлинение'; $('pX').textContent = F(x, 2) + ' мм'; $('pXs').textContent = 'каждая каретка наружу на ' + F(x / 2, 2) + ' мм';
+    $('pNl').textContent = 'Переход'; $('pN').textContent = F(p.Lt, 2) + ' мм'; $('pNs').textContent = 'экспонента, перетяжка ' + F(p.w, 2) + ' мм';
+    $('speeds').innerHTML = 'Каретки расходятся с постоянной скоростью: левая <b>−' + F(p.ve / 2, 3) + '</b>, правая <b>+' + F(p.ve / 2, 3) + '</b>. Нагрев неподвижен, ширина зоны ' + F(p.w, 2) + ' мм.';
+    if (isFinite(p.Lmin) && p.Lt < p.Lmin) ms.push(li('bad', 'Переход получается короче нужного. Нужна зона нагрева w ≥ ' + F(p.Lmin / Math.log(p.R), 2) + ' мм либо схема со сканированием.'));
+    const N = 40, t = [], y1 = [], y2 = [];
+    for (let i = 0; i <= N; i++) { const ti = T * i / N; t.push(ti); y1.push(p.ve * ti); y2.push(p.D * 1000 * Math.exp(-p.ve * ti / (2 * p.w))); }
+    st = { t, y1, y2, l1: 'Удлинение, мм', l2: 'Диаметр перетяжки, мкм', d1: 1 };
+    head = ['t, с', 'удлин., мм', 'd, мкм', 'лев., мм', 'прав., мм'];
+    rows = t.filter((v, i) => i % 2 === 0).map((ti, j) => { const xx = p.ve * ti; return [F(ti, 1), F(xx, 3), F(p.D * 1000 * Math.exp(-xx / (2 * p.w)), 1), F(-xx / 2, 3), F(xx / 2, 3)]; });
+    csvHead = ['t_s', 'elongation_mm', 'waist_um', 'left_pos_mm', 'right_pos_mm', 'v_left_mm_s', 'v_right_mm_s'];
+    csvRows = t.map(ti => { const xx = p.ve * ti; return [ti.toFixed(2), xx.toFixed(4), (p.D * 1000 * Math.exp(-xx / (2 * p.w))).toFixed(2), (-xx / 2).toFixed(4), (xx / 2).toFixed(4), (-p.ve / 2).toFixed(4), (p.ve / 2).toFixed(4)]; });
+    csv.name = 'taper_static.csv';
+  } else {
+    if (!(p.vf > 0)) { $('pmsgs').innerHTML = li('bad', 'Укажите скорость подачи больше нуля.'); clearPull(); return; }
+    const dp = TP.drawProgram({ D: p.D, d: p.d, Lt: p.Lt, Lw: p.Lw, alpha: p.alpha, vf: p.vf });
+    $('pT').textContent = fmtT(dp.T); $('pTs').textContent = 'при подаче ' + F(p.vf, 3) + ' мм/с';
+    $('pXl').textContent = 'Подано волокна'; $('pX').textContent = F(dp.fed, 2) + ' мм'; $('pXs').textContent = 'вытянуто ' + F(dp.drawn, 2) + ' мм';
+    $('pNl').textContent = 'Макс. протяжка'; $('pN').textContent = F(dp.vmax, 3); $('pNs').textContent = 'мм/с, отношение (D/d)² = ' + F(p.R * p.R, 2);
+    $('speeds').innerHTML = 'Каретки едут в одну сторону через неподвижный нагрев. Подающая — <b>' + F(p.vf, 3) + '</b> постоянно, тянущая — от <b>' + F(p.vf, 3) + '</b> до <b>' + F(dp.vmax, 3) + '</b> по таблице.';
+    if (p.w > p.Lt / 3) ms.push(li('warn', 'Зона нагрева ' + F(p.w, 1) + ' мм сравнима с переходом ' + F(p.Lt, 1) + ' мм: реальный профиль сгладится и станет длиннее расчётного.'));
+    const rr = dp.rows;
+    st = { t: rr.map(r => r.t), y1: rr.map(r => r.vd), y2: rr.map(r => r.d * 1000), l1: 'Скорость тянущей каретки, мм/с', l2: 'Диаметр на выходе из зоны, мкм', d1: 2 };
+    const step = Math.max(1, Math.floor(rr.length / 30));
+    head = ['t, с', 'вытянуто, мм', 'd, мкм', 'v подачи', 'v протяжки'];
+    rows = rr.filter((r, i) => i % step === 0 || i === rr.length - 1).map(r => [F(r.t, 1), F(r.z, 3), F(r.d * 1000, 1), F(p.vf, 3), F(r.vd, 4)]);
+    csvHead = ['t_s', 'drawn_mm', 'diameter_um', 'v_feed_mm_s', 'v_draw_mm_s', 'feed_pos_mm'];
+    csvRows = rr.map(r => [r.t.toFixed(3), r.z.toFixed(4), (r.d * 1000).toFixed(2), p.vf.toFixed(4), r.vd.toFixed(5), (p.vf * r.t).toFixed(4)]);
+    csv.name = 'taper_feed_draw.csv';
+  }
+  $('pmsgs').innerHTML = ms.join('');
+  setFig('svgP', st);
+  $('tbl').innerHTML = '<table><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  csv.text = csvHead.join(',') + '\n' + csvRows.map(r => r.join(',')).join('\n') + '\n';
+  $('csvBox').value = csv.text;
+}
+function clearPull() { $('tbl').innerHTML = ''; csv.text = ''; $('csvBox').value = ''; ['pT', 'pX', 'pN'].forEach(i => $(i).textContent = '—'); ['pTs', 'pXs', 'pNs'].forEach(i => $(i).textContent = ''); $('speeds').textContent = ''; }
+
+// ---------- export ----------
+let dl = null, dlState = (window.claude && typeof window.claude.use === 'function') ? 'pending' : 'local';
+const flash = t => { $('flash').textContent = t; setTimeout(() => { if ($('flash').textContent === t) $('flash').textContent = ''; }, 3500); };
+if (dlState === 'pending') {
+  Promise.resolve().then(() => window.claude.use('downloads')).then(ns => { dl = ns; dlState = ns ? 'ok' : 'none'; if (!ns) $('csvSave').hidden = true; }).catch(() => { dlState = 'none'; $('csvSave').hidden = true; });
+}
+$('csvSave').addEventListener('click', async () => {
+  if (!csv.text) return;
+  if (dl) {
+    try { await dl.save({ filename: csv.name, data: csv.text }); flash('Файл сохранён'); }
+    catch (e) { flash(e && e.code === 'declined' ? 'Сохранение отменено' : 'Не получилось сохранить — скопируйте CSV'); }
+    return;
+  }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv.text], { type: 'text/csv' })); a.download = csv.name; document.body.appendChild(a); a.click(); a.remove(); flash('Файл сохранён'); }
+  catch (e) { flash('Не получилось сохранить — скопируйте CSV'); }
+});
+$('csvCopy').addEventListener('click', async () => {
+  if (!csv.text) return;
+  try { await navigator.clipboard.writeText(csv.text); flash('CSV скопирован'); }
+  catch (e) { const b = $('csvBox'); b.closest('details').open = true; b.focus(); b.select(); flash('Выделено — нажмите Ctrl+C'); }
+});
+
+// ---------- events ----------
+$('preset').addEventListener('change', () => {
+  const v = $('preset').value; if (!v) return;
+  const [D, dc, na] = v.split('|');
+  $('D').value = D;
+  if (+dc > 0) { $('dc').value = dc; $('nac').value = na; } else { $('dc').value = '0'; setR('guide', 'glass'); }
+  syncWaist(); schedule();
+});
+$('shape').addEventListener('change', () => { if ($('shape').value !== 'c') $('alpha').value = $('shape').value; });
+$('alpha').addEventListener('input', () => { const v = val('alpha'); const opt = Array.from($('shape').options).find(o => o.value !== 'c' && Math.abs(+o.value - v) < 1e-9); $('shape').value = opt ? opt.value : 'c'; });
+['D', 'dc', 'nac'].forEach(i => $(i).addEventListener('input', () => { $('preset').value = ''; }));
+$('rxp').addEventListener('change', () => {
+  const v = $('rxp').value; if (!v) return;
+  if (v === 'same') { $('rD').value = $('D').value; $('rdc').value = $('dc').value; $('rnac').value = $('nac').value; }
+  else { const [D, dc, na, nc] = v.split('|'); $('rD').value = D; $('rdc').value = dc; if (+dc > 0) $('rnac').value = na; if (nc) { $('rxn').value = nc; syncRxc(); } }
+  updRcna(); schedule();
+});
+['rD', 'rdc', 'rnac', 'rxn'].forEach(i => $(i).addEventListener('input', () => { $('rxp').value = ''; }));
+['n', 'rdc', 'rnac', 'rxn'].forEach(i => $(i).addEventListener('input', updRcna));
+['n', 'nac', 'next'].forEach(i => $(i).addEventListener('input', updTcna));
+$('med').addEventListener('change', updTcna);
+$('tcna').addEventListener('input', () => {
+  const ncl = tnclOf(), a = num('tcna');
+  if (a >= 0 && a < ncl) { $('next').value = String(+Math.sqrt(ncl * ncl - a * a).toFixed(4)); syncMed(); }
+});
+$('rxc').addEventListener('change', updRcna);
+$('rcna').addEventListener('input', () => {
+  const ncl = nclOf(), a = num('rcna');
+  if (a >= 0 && a < ncl) { $('rxn').value = String(+Math.sqrt(ncl * ncl - a * a).toFixed(4)); syncRxc(); $('rxp').value = ''; }
+});
+$('rxc').addEventListener('change', () => { const v = $('rxp').value; if (v && v !== 'same' && v.split('|')[3] !== $('rxc').value) $('rxp').value = ''; });
+['D', 'dc', 'd'].forEach(i => $(i).addEventListener('input', syncWaist));
+$('dcw').addEventListener('input', () => {
+  const D = num('D'), dc = num('dc'), w = num('dcw');
+  if (D > 0 && dc > 0 && w > 0) $('d').value = trim(w * D / dc);
+  updGeo();
+});
+$('reset').addEventListener('click', () => { apply(DEFAULTS); syncMed(); syncRxc(); syncWaist(); updRcna(); updTcna(); schedule(); });
+for (const f of [$('f'), $('f2')]) { f.addEventListener('input', schedule); f.addEventListener('change', schedule); }
+
+sync();
+run();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
+      var el = document.getElementById('offlineMark'); if (el) el.textContent = ' Программа сохранена на устройстве и работает без интернета.';
+    }).catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
