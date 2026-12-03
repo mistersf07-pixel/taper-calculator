@@ -84,6 +84,18 @@ fieldset.grp{background:var(--gbg);border:1px solid var(--gbd);border-radius:10p
 .g-rx{--gbg:var(--rx-bg);--gbd:var(--rx-bd);--gink:var(--rx-ink)}
 .g-shape{--gbg:var(--sh-bg);--gbd:var(--sh-bd);--gink:var(--sh-ink)}
 .g-rig{--gbg:var(--rg-bg);--gbd:var(--rg-bd);--gink:var(--rg-ink)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:8px 6px;align-items:end}
+.pair .ph{font-size:13px;font-weight:600;color:var(--gink)}
+.pair .arr{height:44px;display:flex;align-items:center;justify-content:center;color:var(--gink);font-size:20px;font-weight:600}
+.grp .sub{font-size:13px;font-weight:600;color:var(--gink);margin:4px 0 0;padding-top:12px;border-top:1px solid var(--gbd)}
+.geo{color:var(--gink)}
+.geo svg{display:block;width:100%;height:auto;max-height:160px}
+.geo .gs{font-size:11px}
+.geo text{fill:currentColor;font-size:12px}
+.geo .gm{fill:var(--mute)}
+.geo .pull{stroke:currentColor;stroke-width:1.6;fill:none}
+.geo .dim{stroke:currentColor;stroke-width:1;fill:none}
+.geo .coreP{fill:color-mix(in srgb,var(--fb-ink) 30%,transparent)}
 .chip{display:inline-block;font-size:12px;font-weight:600;line-height:18px;padding:0 8px;border-radius:999px;border:1px solid;white-space:nowrap}
 .chip.c-light{background:var(--lt-bg);border-color:var(--lt-bd);color:var(--lt-ink)}
 .chip.c-fib{background:var(--fb-bg);border-color:var(--fb-bd);color:var(--fb-ink)}
@@ -101,6 +113,15 @@ fieldset.grp{background:var(--gbg);border:1px solid var(--gbd);border-radius:10p
 @media (prefers-reduced-motion:reduce){.sweep{animation:none}}
 body:not([data-rx=fiber]) .rx-fiber,body:not([data-rx=na]) .rx-na,body:not([data-rig=brush]) .r-brush,body:not([data-rig=draw]) .r-draw,body[data-rig=draw] .r-vel{display:none}
 .res{display:grid;gap:14px}
+.btns+.runbar{margin-top:12px}
+.runbar{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;background:var(--bg);border:1px solid var(--rule);border-radius:10px}
+.runbar .chk{min-height:40px}
+.runbar .rs{flex:1 1 100%;font-size:14px;color:var(--mute);min-height:0}
+.runbar .rs:empty{display:none}
+#go.working{position:relative;padding-left:38px}
+#go.working::before{content:"";position:absolute;left:14px;top:50%;width:14px;height:14px;margin-top:-7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.res.stale>.figbox,.res.stale>.kpis,.bar.stale>*{opacity:.45;transition:opacity .2s}
 .figbox{border:1px solid var(--rule);border-radius:10px;background:var(--bg);overflow:hidden}
 .fig{position:relative;min-height:330px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -214,7 +235,7 @@ code{overflow-wrap:anywhere}
 <section class="band"><div class="wrap calc">
   <form id="f" class="panel" autocomplete="off" onsubmit="return false">
     <fieldset class="grp g-fib">
-      <legend>Волокно и перетяжка</legend>
+      <legend>Волокно и тейпер</legend>
       <label class="full">Типовое волокно
         <select id="preset">
           <option value="">свои значения</option>
@@ -226,8 +247,28 @@ code{overflow-wrap:anywhere}
           <option value="125|50|0.22">50/125 мкм, NA 0,22</option>
           <option value="125|0|0">Бессердцевинное, 125 мкм</option>
         </select></label>
-      <label>Ø стекла, D<span class="in"><input id="D" inputmode="decimal" value="125"><i>мкм</i></span></label>
-      <label>Ø сердцевины<span class="in"><input id="dc" inputmode="decimal" value="105"><i>мкм</i></span></label>
+      <div class="full geo"><svg id="geoSvg" viewBox="0 0 360 136" role="img" aria-label="Схема: исходное волокно вытягивается в перетяжку"></svg></div>
+      <div class="full pair">
+        <span class="ph">Исходное волокно</span><span></span><span class="ph">Перетяжка</span>
+        <label>Ø стекла, D<span class="in"><input id="D" inputmode="decimal" value="125"><i>мкм</i></span></label>
+        <span class="arr" aria-hidden="true">→</span>
+        <label>Ø стекла, d<span class="in"><input id="d" inputmode="decimal" value="40"><i>мкм</i></span></label>
+        <label>Ø сердцевины<span class="in"><input id="dc" inputmode="decimal" value="105"><i>мкм</i></span></label>
+        <span class="arr" aria-hidden="true">→</span>
+        <label>Ø сердцевины<span class="in"><input id="dcw" inputmode="decimal" value=""><i>мкм</i></span></label>
+      </div>
+      <p class="hint full" id="geoHint"></p>
+      <p class="sub full">Длины и форма конуса</p>
+      <label>Длина перетяжки<span class="in"><input id="Lw" inputmode="decimal" value="5"><i>мм</i></span></label>
+      <label>Длина конуса<span class="in"><input id="Lt" inputmode="decimal" value="6"><i>мм</i></span></label>
+      <label class="full chk"><input type="checkbox" id="auto" checked> Длина конуса = минимальная × запас</label>
+      <label>Запас<span class="in"><input id="kz" inputmode="decimal" value="1.5"><i>×</i></span></label>
+      <label>Допуск по NA<span class="in"><input id="tol" inputmode="decimal" value="5"><i>%</i></span></label>
+      <label>Профиль конуса
+        <select id="shape"><option value="-0.5">линейный</option><option value="0">экспонента</option><option value="-1">плавный, r² линейно</option><option value="c">свой α</option></select></label>
+      <label>α (Birks–Li)<span class="in"><input id="alpha" inputmode="decimal" value="-0.5"></span></label>
+      <p class="hint full" id="shapeHint"></p>
+      <p class="sub full">Стекло и покрытие на тейпере</p>
       <label>NA сердцевины<span class="in"><input id="nac" inputmode="decimal" value="0.22"></span></label>
       <label><span id="nLbl">n сердцевины</span><span class="in"><input id="n" inputmode="decimal" value="1.450"></span></label>
       <label class="full chk lam-on"><input type="checkbox" id="nauto" checked> n стекла по длине волны (кварц)</label>
@@ -235,9 +276,6 @@ code{overflow-wrap:anywhere}
         <select id="med"></select></label>
       <label>n покрытия<span class="in"><input id="next" inputmode="decimal" value="1.000"></span></label>
       <label><span id="tcLbl">NA оболочки</span><span class="in"><input id="tcna" inputmode="decimal" value=""></span></label>
-      <label>Перетяжка: стекло, d<span class="in"><input id="d" inputmode="decimal" value="40"><i>мкм</i></span></label>
-      <label>Перетяжка: сердцевина<span class="in"><input id="dcw" inputmode="decimal" value=""><i>мкм</i></span></label>
-      <p class="hint full" id="geoHint"></p>
       <p class="hint full" id="ngHint"></p>
     </fieldset>
     <fieldset class="grp g-light">
@@ -299,22 +337,15 @@ code{overflow-wrap:anywhere}
       <label class="rx-na">NA приёмника<span class="in"><input id="rna" inputmode="decimal" value="0.22"></span></label>
       <p class="hint full" id="rxHint"></p>
     </fieldset>
-    <fieldset class="grp g-shape">
-      <legend>Форма конуса</legend>
-      <label>Профиль
-        <select id="shape"><option value="-0.5">линейный</option><option value="0">экспонента</option><option value="-1">плавный, r² линейно</option><option value="c">свой α</option></select></label>
-      <label>α (Birks–Li)<span class="in"><input id="alpha" inputmode="decimal" value="-0.5"></span></label>
-      <label>Допуск по NA<span class="in"><input id="tol" inputmode="decimal" value="5"><i>%</i></span></label>
-      <label>Длина перетяжки<span class="in"><input id="Lw" inputmode="decimal" value="5"><i>мм</i></span></label>
-      <label class="full chk"><input type="checkbox" id="auto" checked> Длина перехода = минимальная × запас</label>
-      <label>Запас<span class="in"><input id="kz" inputmode="decimal" value="1.5"><i>×</i></span></label>
-      <label>Длина перехода<span class="in"><input id="Lt" inputmode="decimal" value="6"><i>мм</i></span></label>
-      <p class="hint full" id="shapeHint"></p>
-    </fieldset>
     <div class="btns"><button type="button" class="ghost" id="reset">Сбросить к примеру</button></div>
+    <div class="runbar">
+      <button type="button" id="go">Рассчитать</button>
+      <label class="chk"><input type="checkbox" id="autoRun" checked> Считать сразу</label>
+      <span class="rs" id="runState" aria-live="polite"></span>
+    </div>
   </form>
 
-  <div class="res">
+  <div class="res" id="resMain">
     <div class="figbox">
       <div class="srcbar" id="srcBar"></div>
       <div class="fig" id="figT"><svg id="svgT" role="img" aria-label="Свет на входе, ход лучей в тейпере и свет на выходе"></svg></div>
@@ -323,8 +354,8 @@ code{overflow-wrap:anywhere}
     <div class="kpis">
       <div class="k main"><span class="kl">NA на выходе</span><b id="kNA">—</b><span class="ks" id="kNAs"></span></div>
       <div class="k"><span class="kl">До приёмника</span><b id="kT">—</b><span class="ks" id="kTs"></span></div>
-      <div class="k"><span class="kl">Мин. длина перехода</span><b id="kL">—</b><span class="ks" id="kLs"></span></div>
-      <div class="k"><span class="kl">Выбранный переход</span><b id="kLt">—</b><span class="ks" id="kLts"></span></div>
+      <div class="k"><span class="kl">Мин. длина конуса</span><b id="kL">—</b><span class="ks" id="kLs"></span></div>
+      <div class="k"><span class="kl">Выбранная длина конуса</span><b id="kLt">—</b><span class="ks" id="kLts"></span></div>
     </div>
     <div class="figbox">
       <div class="fig" id="figC"><svg id="svgC" role="img" aria-label="Конусы света на входе и выходе в настоящем масштабе"></svg></div>
@@ -343,13 +374,13 @@ code{overflow-wrap:anywhere}
     <p class="hint">Синяя полоса на графике — допуск над пределом яркости. Заполненные точки проходят критерий, пустые — нет. Каждая точка — 1500 лучей, включая косые.</p>
   </div>
   <div class="figbox">
-    <div class="fig" id="figL"><svg id="svgL" role="img" aria-label="NA на выходе и пропускание в зависимости от длины перехода"></svg></div>
+    <div class="fig" id="figL"><svg id="svgL" role="img" aria-label="NA на выходе и пропускание в зависимости от длины конуса"></svg></div>
   </div>
 </div></section>
 
 <section class="band sec"><div class="wrap">
   <h2>Программа вытяжки</h2>
-  <p class="txt">Вытягивается биконус: переход, перетяжка, переход. Для одностороннего тейпера сколите его в перетяжке. Скорости в мм/с, плюс — вправо.</p>
+  <p class="txt">Вытягивается биконус: конус, перетяжка, конус. Для одностороннего тейпера сколите его в перетяжке. Скорости в мм/с, плюс — вправо.</p>
   <div class="pull mt">
     <form id="f2" class="panel" autocomplete="off" onsubmit="return false">
       <fieldset class="grp g-rig">
@@ -410,10 +441,10 @@ code{overflow-wrap:anywhere}
   <details><summary>Вытяжка: модель Birks–Li и скорости кареток</summary>
     <ul>
       <li>Сохранение объёма при равномерном нагреве зоны длиной L(x), где x — общее удлинение: <code>r_w(x) = r₀·exp(−½∫dx/L)</code>, точка профиля <code>z(x) = (x + L₀ − L(x))/2</code> (T. A. Birks, Y. W. Li, J. Lightwave Technol. 10, 432, 1992).</li>
-      <li>Для закона <code>L = L₀ + αx</code>: α = 0 — экспонента, α = −0,5 — линейный конус, α = −1 — r² линейно. Калькулятор решает обратную задачу: для выбранной формы, длины перехода и перетяжки находит L(x) — размах сканирования на каждом проходе.</li>
+      <li>Для закона <code>L = L₀ + αx</code>: α = 0 — экспонента, α = −0,5 — линейный конус, α = −1 — r² линейно. Калькулятор решает обратную задачу: для выбранной формы, длины конуса и перетяжки находит L(x) — размах сканирования на каждом проходе.</li>
       <li>Сканирование: размах = L − ширина зоны нагрева. Если сканируют каретки, они едут вместе со скоростью сканирования и одновременно расходятся: <code>v_лев = ±v_ск − v_р/2</code>, <code>v_прав = ±v_ск + v_р/2</code>.</li>
-      <li>Неподвижный нагрев: зона постоянна, профиль только экспоненциальный, переход = w·ln(D/d), перетяжка = w, удлинение = 2w·ln(D/d).</li>
-      <li>Подача и протяжка: каретки едут в одну сторону, стационарный поток массы даёт <code>v_прот / v_под = (D/d)²</code>. Переходы сглаживаются примерно на длину зоны нагрева.</li>
+      <li>Неподвижный нагрев: зона постоянна, профиль только экспоненциальный, длина конуса = w·ln(D/d), перетяжка = w, удлинение = 2w·ln(D/d).</li>
+      <li>Подача и протяжка: каретки едут в одну сторону, стационарный поток массы даёт <code>v_прот / v_под = (D/d)²</code>. Конусы сглаживаются примерно на длину зоны нагрева.</li>
       <li>Скорость растяжения и температура подбираются на установке: модель задаёт форму, но не вязкость стекла. Удлинение за проход должно быть малым по сравнению с размахом.</li>
     </ul>
   </details>
@@ -421,8 +452,7 @@ code{overflow-wrap:anywhere}
 </main>
 <footer class="band foot"><div class="wrap"><span class="sig">POWERED BY F.&nbsp;SAFIN <span>with Claude</span></span><span id="ver">Версия от 2 декабря 2026 г.</span></div></footer>
 
-<script>
-{
+<script id="tp-core">
 // ===== Taper physics core =====
 // Units: lengths in mm inside the core, NA dimensionless.
 const TP = (() => {
@@ -518,6 +548,20 @@ const TP = (() => {
         dx -= 2 * ci * nx; dy -= 2 * ci * ny; dz -= 2 * ci * nz;
         if (path) path.push([pz, px, core ? 1 : 0]);
         bounces++;
+        // straight (cylindrical) segment: every chord repeats rotated about the axis and the
+        // bound test cannot change, so jump over whole chords at once (only when not drawing)
+        if (!path && Math.abs(k) < 1e-12 && dz !== 0) {
+          const s2 = dx * dx + dy * dy, tc = -2 * (px * dx + py * dy) / s2;
+          if (s2 > 1e-24 && tc > 0) {
+            const N = Math.floor(((dz > 0 ? z1 : z0) - pz) / dz / tc) - 1;
+            if (N > 0) {
+              const qx = px + tc * dx, qy = py + tc * dy;
+              const an = N * Math.atan2(px * qy - py * qx, px * qx + py * qy), c = Math.cos(an), sn = Math.sin(an);
+              const x2 = c * px - sn * py, y2 = sn * px + c * py, u2 = c * dx - sn * dy, w2 = sn * dx + c * dy;
+              px = x2; py = y2; dx = u2; dy = w2; pz += N * tc * dz; bounces += N;
+            }
+          }
+        }
       } else {
         if (!isFinite(tP)) return { st: 'lost', z: pz };
         px += tP * dx; py += tP * dy; pz = step > 0 ? z1 : z0;
@@ -861,9 +905,12 @@ const TP = (() => {
     return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
   }
 
-  return { rng, nSilica, lamColor, faceShares, accepts, spliceRay, profR, profZ, buildNodes, trace, simulate, ideal, findLmin, analyticLmin, rayPaths, brushProgram, brushPasses, drawProgram, interp, pct };
+  return { rng, nSilica, lamColor, faceShares, passes, accepts, spliceRay, profR, profZ, buildNodes, trace, simulate, ideal, findLmin, analyticLmin, rayPaths, brushProgram, brushPasses, drawProgram, interp, pct };
 })();
 
+</script>
+<script>
+{
 
 const $ = id => document.getElementById(id);
 const F = (v, d) => (v == null || !isFinite(v)) ? '—' : v.toFixed(d == null ? 2 : d).replace('.', ',').replace('-', '−');
@@ -902,7 +949,7 @@ const RXP = [
 $('rxp').innerHTML = '<option value="">свои значения</option><option value="same">как исходное волокно</option>' + RXP.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
 const IDS = ['D', 'd', 'dc', 'na', 'n', 'next', 'nac', 'alpha', 'tol', 'Lw', 'kz', 'Lt', 'w', 've', 'vs', 'vf', 'src', 'med', 'shape', 'preset', 'rx', 'rxc', 'rxn', 'rdc', 'rnac', 'rna', 'rxp', 'rD', 'rL', 'lam', 'lam1', 'lam2', 'srcp', 'spot', 'spotD'];
 const RADIOS = ['dir', 'rig', 'scan', 'lmode'];
-const CHECKS = ['auto', 'nauto', 'lamOn'];
+const CHECKS = ['auto', 'nauto', 'lamOn', 'autoRun'];
 const snap = () => { const s = {}; IDS.forEach(i => s[i] = $(i).value); RADIOS.forEach(r => s['r_' + r] = rv(r)); CHECKS.forEach(c => s['c_' + c] = $(c).checked); return s; };
 const apply = s => { IDS.forEach(i => { if (s[i] != null) $(i).value = s[i]; }); RADIOS.forEach(r => { if (s['r_' + r]) setR(r, s['r_' + r]); }); CHECKS.forEach(c => { if (s['c_' + c] != null) $(c).checked = s['c_' + c]; }); };
 const DEFAULTS = snap();
@@ -911,8 +958,33 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) apply(s)
 syncMed(); syncRxc();
 const num = id => parseFloat(String($(id).value).replace(',', '.'));
 const trim = v => String(+v.toFixed(2));
+function drawGeo(D, dc, d) {
+  const ok = D > 0 && d > 0 && d < D, core = ok && dc > 0 && dc < D;
+  const Lt = num('Lt'), Lw = rv('rig') === 'static' ? num('w') : num('Lw');
+  const cy = 74, H = 26, h = ok ? Math.max(H * d / D, 0.8) : H * 0.4, kc = core ? dc / D : 0;
+  const xs = [30, 66, 140, 220, 294, 330], f = v => v.toFixed(1);
+  const body = k => { const a = H * k, b = h * k; return 'M' + xs[0] + ',' + f(cy - a) + 'L' + xs[1] + ',' + f(cy - a) + 'L' + xs[2] + ',' + f(cy - b) + 'L' + xs[3] + ',' + f(cy - b) + 'L' + xs[4] + ',' + f(cy - a) + 'L' + xs[5] + ',' + f(cy - a) + 'L' + xs[5] + ',' + f(cy + a) + 'L' + xs[4] + ',' + f(cy + a) + 'L' + xs[3] + ',' + f(cy + b) + 'L' + xs[2] + ',' + f(cy + b) + 'L' + xs[1] + ',' + f(cy + a) + 'L' + xs[0] + ',' + f(cy + a) + 'Z'; };
+  const arrow = (x1, x2) => { const dir = Math.sign(x2 - x1); return '<path class="pull" d="M' + x1 + ',' + cy + 'H' + x2 + 'M' + (x2 - dir * 7) + ',' + (cy - 5) + 'L' + x2 + ',' + cy + 'L' + (x2 - dir * 7) + ',' + (cy + 5) + '"/>'; };
+  const dimV = (x, a) => '<path class="dim" d="M' + x + ',' + f(cy - a) + 'V' + f(cy + a) + 'M' + (x - 4) + ',' + f(cy - a) + 'H' + (x + 4) + 'M' + (x - 4) + ',' + f(cy + a) + 'H' + (x + 4) + '"/>';
+  const dimH = (x1, x2, y, t) => '<path class="dim" d="M' + x1 + ',' + y + 'H' + x2 + 'M' + x1 + ',' + (y - 4) + 'V' + (y + 4) + 'M' + x2 + ',' + (y - 4) + 'V' + (y + 4) + '"/><text class="gs" x="' + ((x1 + x2) / 2) + '" y="' + (y - 6) + '" text-anchor="middle">' + t + '</text>';
+  const mm = v => v > 0 ? F(v, v < 10 && v % 1 ? 1 : 0) + ' мм' : '?';
+  let g = '<text x="180" y="13" text-anchor="middle">каретки тянут волокно в стороны</text>';
+  g += dimH(xs[1], xs[2], 40, 'конус ' + mm(Lt)) + dimH(xs[2], xs[3], Math.round(Math.max(50, Math.min(60, cy - h - 6))), 'перетяжка ' + (Lw >= 0 ? mm(Lw) : '?')) + dimH(xs[3], xs[4], 40, 'конус');
+  g += arrow(24, 4) + arrow(336, 356);
+  g += '<path class="glass" d="' + body(1) + '"/>';
+  if (core) g += '<path class="coreP" d="' + body(kc) + '"/>';
+  g += dimV(48, H) + (ok ? dimV(180, h) : '');
+  const yt = cy + H + 16;
+  g += '<text x="48" y="' + yt + '" text-anchor="middle">D ' + (D > 0 ? F(D, 0) : '?') + '</text>';
+  g += '<text x="114" y="' + yt + '" text-anchor="middle">→</text>';
+  g += '<text x="180" y="' + yt + '" text-anchor="middle">d ' + (d > 0 ? F(d, d < 100 && d % 1 ? 1 : 0) : '?') + '</text>';
+  if (core) g += '<text class="gm" x="48" y="' + (yt + 15) + '" text-anchor="middle">серд. ' + F(dc, 0) + '</text><text class="gm" x="114" y="' + (yt + 15) + '" text-anchor="middle">→</text><text class="gm" x="180" y="' + (yt + 15) + '" text-anchor="middle">серд. ' + F(d * dc / D, d * dc / D < 100 ? 1 : 0) + '</text>';
+  if (ok) g += '<text class="gm" x="304" y="' + yt + '" text-anchor="middle">в ' + F(D / d, D / d < 10 ? 2 : 1) + ' раза</text>';
+  $('geoSvg').innerHTML = g;
+}
 function updGeo() {
   const D = num('D'), dc = num('dc'), d = num('d');
+  drawGeo(D, dc, d);
   if (!(D > 0) || !(d > 0)) { $('geoHint').textContent = ''; return; }
   $('geoHint').textContent = 'D/d = ' + F(D / d, 2) + (dc > 0 && dc < D ? '; сердцевина — ' + F(dc / D * 100, 0) + ' % диаметра стекла, в перетяжке ' + F(d * dc / D, 1) + ' мкм.' : '; без сердцевины.');
 }
@@ -1232,7 +1304,7 @@ function drawLen(s, st) {
   h += '<line class="base" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + xb + '" y2="' + xb + '"/>';
   let lt = logTicks(x0, x1); if (narrow && lt.length > 5) lt = lt.filter((v, i) => i % 2 === 0);
   for (const v of lt) h += '<line class="tick" x1="' + X(v) + '" x2="' + X(v) + '" y1="' + xb + '" y2="' + (xb + 5) + '"/><text x="' + X(v) + '" y="' + (xb + 20) + '" text-anchor="middle">' + F(v, v < 1 ? (v < 0.1 ? 2 : 1) : 0) + '</text>';
-  h += '<text x="' + (W - m.r) + '" y="' + (H - 4) + '" text-anchor="end">длина перехода, мм (лог. шкала)</text>';
+  h += '<text x="' + (W - m.r) + '" y="' + (H - 4) + '" text-anchor="end">длина конуса, мм (лог. шкала)</text>';
   s.innerHTML = h;
 }
 
@@ -1271,18 +1343,110 @@ function sync() {
   $('n').disabled = lamOn && $('nauto').checked;
   const core = num('dc') > 0; $('nac').disabled = !core;
   $('spotD').disabled = $('spot').value !== 'c';
+  if (document.activeElement !== $('tcna')) updTcna();
+  if (document.activeElement !== $('rcna')) updRcna();
   const stat = rig === 'static';
   $('Lt').disabled = $('auto').checked || stat;
   $('kz').disabled = !$('auto').checked || stat;
   $('shape').disabled = stat; $('alpha').disabled = stat; $('Lw').disabled = stat; $('auto').disabled = stat;
 }
-let timer = null, lastKey = '', lastFind = null, csv = { name: 'taper.csv', text: '' };
-function schedule() { sync(); $('state').textContent = 'Считаю…'; clearTimeout(timer); timer = setTimeout(run, 140); }
+let timer = null, lastKey = '', lastFind = null, gen = 0, simCache = { key: '', res: null }, findJob = null, simJob = null, csv = { name: 'taper.csv', text: '' };
+function schedule() { sync(); clearTimeout(timer); timer = setTimeout(() => run(false), $('autoRun').checked ? 300 : 120); }
+const threads = k => k + ' ' + (k % 10 === 1 && k % 100 !== 11 ? 'поток' : [2, 3, 4].includes(k % 10) && ![12, 13, 14].includes(k % 100) ? 'потока' : 'потоков');
+function busy(t) { $('state').textContent = t || ''; $('runState').textContent = t || ''; $('go').classList.toggle('working', !!t); }
+function markStale(on) { $('resMain').classList.toggle('stale', on); $('bar').classList.toggle('stale', on); if (on) { $('runState').textContent = 'Параметры изменены — нажмите «Рассчитать»'; $('state').textContent = 'Результаты ниже — для прежних параметров.'; } }
+// ---------- background computing: worker pool (several CPU cores), main-thread fallback ----------
+const CANCEL = { cancelled: true };
+const pool = (() => {
+  const core = $('tp-core') ? $('tp-core').textContent : '';
+  const wsrc = core + '\nself.onmessage = function (e) { var j = e.data; if (j.ping) { self.postMessage({ id: j.id, res: 1 }); return; } var r; try { r = { id: j.id, res: TP.simulate(j.o, j.L, j.n, j.seed) }; } catch (err) { r = { id: j.id, err: String(err) }; } self.postMessage(r); };';
+  const max = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  let url = null, workers = [], queue = [], mode = 'probe', seq = 0;
+  const pend = new Map();
+  const finish = (w, msg) => {
+    const p = pend.get(msg.id); pend.delete(msg.id); w.job = null;
+    if (p) { if (msg.err) p.reject(new Error(msg.err)); else p.resolve(msg.res); }
+    pump();
+  };
+  const spawn = () => {
+    const w = new Worker(url); w.job = null;
+    w.onmessage = e => finish(w, e.data);
+    w.onerror = ev => { ev.preventDefault && ev.preventDefault(); toMain(); };
+    return w;
+  };
+  function toMain() {
+    if (mode === 'main') return;
+    mode = 'main';
+    const again = workers.filter(w => w.job).map(w => w.job);
+    workers.forEach(w => { try { w.terminate(); } catch (e) { } }); workers = [];
+    queue = again.concat(queue); pump();
+  }
+  let mainBusy = false;
+  function pump() {
+    if (mode === 'main') {
+      if (mainBusy || !queue.length) return;
+      mainBusy = true;
+      setTimeout(() => {
+        const j = queue.shift(); mainBusy = false;
+        if (j) { const p = pend.get(j.id); pend.delete(j.id); try { if (p) p.resolve(j.ping ? 1 : TP.simulate(j.o, j.L, j.n, j.seed)); } catch (e) { if (p) p.reject(e); } }
+        pump();
+      }, 0);
+      return;
+    }
+    for (const w of workers) { if (!queue.length) break; if (!w.job) { const j = queue.shift(); w.job = j; w.postMessage(j); } }
+  }
+  try {
+    if (!core || typeof Worker === 'undefined') throw 0;
+    url = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' }));
+    workers = [spawn()];
+    mode = 'workers';
+    const t = setTimeout(toMain, 2500);
+    const id = ++seq; pend.set(id, { resolve: () => { clearTimeout(t); if (mode === 'workers') for (let i = 1; i < max; i++) workers.push(spawn()); }, reject: toMain });
+    queue.push({ id, ping: 1 }); pump();
+  } catch (e) { mode = 'main'; }
+  return {
+    sim(job) { return new Promise((resolve, reject) => { const id = ++seq; pend.set(id, { resolve, reject }); queue.push({ ...job, id }); pump(); }); },
+    cancel() {
+      queue = queue.filter(j => { if (j.ping) return true; const p = pend.get(j.id); pend.delete(j.id); if (p) p.reject(CANCEL); return false; });
+      if (mode === 'workers') workers = workers.map(w => { if (!w.job || w.job.ping) return w; const p = pend.get(w.job.id); pend.delete(w.job.id); if (p) p.reject(CANCEL); try { w.terminate(); } catch (e) { } return spawn(); });
+    },
+    size: () => mode === 'workers' ? Math.max(workers.length, 1) : 1,
+    mode: () => mode
+  };
+})();
+
+// Minimum transition length: parallel scan over lengths, then a parallel multi-section refinement
+async function findLminAsync(o, nrays) {
+  const est = TP.analyticLmin(o).L, lo = Math.max(est / 30, 1e-3), hi = est * 6, K = 18;
+  const Ls = Array.from({ length: K }, (_, k) => lo * Math.pow(hi / lo, k / (K - 1)));
+  const scan = await Promise.all(Ls.map(L => pool.sim({ o, L, n: nrays, seed: 777 })));
+  scan.forEach(s => s.ok = TP.passes(o, s));
+  let idx = -1;
+  for (let k = K - 1; k >= 0; k--) { if (scan[k].ok) idx = k; else break; }
+  let Lmin = NaN;
+  if (idx === 0) Lmin = scan[0].Lt;
+  else if (idx > 0) {
+    let a = scan[idx - 1].Lt, b = scan[idx].Lt;
+    const target = Math.pow(b / a, 1 / 128), P = Math.min(pool.size(), 7);
+    while (b / a > target * 1.0001) {
+      const ms = Array.from({ length: P }, (_, i) => a * Math.pow(b / a, (i + 1) / (P + 1)));
+      const rs = await Promise.all(ms.map(L => pool.sim({ o, L, n: nrays, seed: 777 })));
+      let j = P;
+      for (let i = P - 1; i >= 0; i--) { if (TP.passes(o, rs[i])) j = i; else break; }
+      const na = j > 0 ? ms[j - 1] : a, nb = j < P ? ms[j] : b;
+      a = na; b = nb;
+    }
+    Lmin = b;
+  }
+  return { Lmin, scan, est, ref: scan[0].ref };
+}
+
 
 const li = (cls, t) => '<li class="' + cls + '">' + t + '</li>';
 
-function run() {
+async function run(force) {
   store();
+  const g0 = ++gen;
   const dir = rv('dir'), rig = rv('rig'), src = $('src').value;
   const D = val('D') / 1000, d = val('d') / 1000, NAin = val('na');
   const lamOn = $('lamOn').checked, lmode = rv('lmode'), nauto = lamOn && $('nauto').checked;
@@ -1324,7 +1488,7 @@ function run() {
   if (!(w > 0)) errs.push('Ширина зоны нагрева должна быть больше нуля.');
   if (rig !== 'static' && !(Lw >= 0)) errs.push('Длина перетяжки не может быть отрицательной.');
   if (rig !== 'static' && $('auto').checked && !(kz >= 1)) errs.push('Запас должен быть не меньше 1.');
-  if (rig !== 'static' && !$('auto').checked && !(LtIn > 0)) errs.push('Длина перехода должна быть больше нуля.');
+  if (rig !== 'static' && !$('auto').checked && !(LtIn > 0)) errs.push('Длина конуса должна быть больше нуля.');
   const rxT = $('rx').value;
   let splice = null;
   let rx = { naAll: 1, rCore: 0, naCore: 0 }, rxWhy = 'свет с NA > 1 не выходит из плоского торца в воздух';
@@ -1360,6 +1524,7 @@ function run() {
   if (errs.length) {
     $('msgs').innerHTML = errs.map(e => li('bad', esc(e))).join(''); $('state').textContent = '';
     ['kNA', 'kT', 'kL', 'kLt'].forEach(i => $(i).textContent = '—'); ['kNAs', 'kTs', 'kLs', 'kLts'].forEach(i => $(i).textContent = '');
+    pool.cancel(); findJob = null; simJob = null; busy(''); markStale(false);
     $('bar').textContent = 'Исправьте ввод'; $('srcBar').textContent = 'Исправьте ввод в блоках слева.'; $('pmsgs').innerHTML = li('warn', 'Программа вытяжки появится после исправления ввода выше.'); clearPull();
     return;
   }
@@ -1368,11 +1533,36 @@ function run() {
   if (rig === 'static') { Lt = w * Math.log(R); LwE = w; }
   const o = { D, d, NAin, n, NAc: nac, nCl, NAcl, cf, spotD, src, dir, alpha, Lw: LwE, tol, rx };
   const key = JSON.stringify(o);
-  if (key !== lastKey) { lastFind = TP.findLmin(o, 1500); lastKey = key; }
+  if (key !== lastKey) {
+    if (!(findJob && findJob.key === key)) {
+      if (!$('autoRun').checked && !force) { markStale(true); return; }
+      pool.cancel(); simJob = null;
+      const job = { key };
+      job.promise = findLminAsync(o, 1500).then(r => { if (findJob === job) { lastFind = r; lastKey = key; findJob = null; } return r; }, e => { if (findJob === job) findJob = null; throw e; });
+      findJob = job;
+    }
+    $('resMain').classList.add('stale');
+    busy('Ищу минимальную длину… (' + (pool.mode() === 'workers' ? threads(pool.size()) : 'один поток') + ')');
+    try { await findJob.promise; } catch (e) { if (e === CANCEL || g0 !== gen) return; busy('Ошибка расчёта: ' + (e && e.message || e)); return; }
+    if (g0 !== gen) return;
+  }
   const fm = lastFind, Lmin = fm.Lmin;
   if (rig !== 'static') Lt = $('auto').checked ? (isFinite(Lmin) ? Lmin : fm.est) * kz : LtIn;
   if ($('auto').checked || rig === 'static') $('Lt').value = F(Lt, Lt < 10 ? 2 : 1).replace('−', '-');
-  const sim = TP.simulate(o, Lt, 4000, 99);
+  updGeo();
+  const simKey = key + '|' + Lt;
+  if (simCache.key !== simKey) {
+    if (!(simJob && simJob.key === simKey)) {
+      const job = { key: simKey };
+      job.promise = pool.sim({ o, L: Lt, n: 4000, seed: 99 }).then(r => { if (simJob === job) { simCache = { key: simKey, res: r }; simJob = null; } return r; }, e => { if (simJob === job) simJob = null; throw e; });
+      simJob = job;
+    }
+    busy('Трассирую 4000 лучей…');
+    try { await simJob.promise; } catch (e) { if (e === CANCEL || g0 !== gen) return; busy('Ошибка расчёта: ' + (e && e.message || e)); return; }
+    if (g0 !== gen) return;
+  }
+  const sim = simCache.res;
+  busy(''); markStale(false);
   const id = TP.ideal(o), fs = TP.faceShares(o);
   const nodes = TP.buildNodes({ ...o, Lt });
   let Om = 0; for (let i = 1; i < nodes.zs.length; i++) Om = Math.max(Om, Math.abs((nodes.rs[i] - nodes.rs[i - 1]) / (nodes.zs[i] - nodes.zs[i - 1])));
@@ -1414,8 +1604,8 @@ function run() {
   if (sim.ref.T - sim.ref.Td > 0.005) ms.push(li('warn', 'Даже при плавном конусе до приёмника дойдёт не больше ' + P(sim.ref.Td) + ': ' + rxWhy + '.'));
   if (splice && splice.rc > 0 && sim.Td - sim.Tcore > 0.01) ms.push(li('', P(sim.Td - sim.Tcore) + ' света идёт по оболочке приваренного волокна: его держит покрытие «' + coatName(splice.nc) + '». Если нужен только свет в сердцевине, оболочечный свет придётся снять (стриппер, высокоиндексный клей).'));
   if (isFinite(Lmin)) {
-    if (Lt < Lmin * 0.999) ms.push(li('bad', 'Переход ' + F(Lt, dec(Lt)) + ' мм короче минимального ' + F(Lmin, dec(Lmin)) + ' мм: NA (99 %) на выходе ' + F(sim.NA99, 3) + ' вместо ' + F(sim.ref.NA99, 3) + (hasCore && sim.ref.Tc - sim.Tc > 0.005 ? ', в сердцевине ' + P(sim.Tc) + ' вместо ' + P(sim.ref.Tc) : '') + (sim.ref.Td - sim.Td > 0.005 ? ', до приёмника доходит ' + P(sim.Td) + ' вместо ' + P(sim.ref.Td) : '') + '.' + (rig === 'static' ? ' Как это исправить — в программе вытяжки ниже.' : '')));
-    else ms.push(li('', 'Переход ' + F(Lt, dec(Lt)) + ' мм работает: NA (99 %) превышает предел яркости на ' + F(Math.max(0, (sim.NA99 / sim.ref.NA99 - 1) * 100), 1) + ' % при допуске ' + F(tol * 100, 0) + ' %, до приёмника доходит ' + P(sim.Td) + '.'));
+    if (Lt < Lmin * 0.999) ms.push(li('bad', 'Конус ' + F(Lt, dec(Lt)) + ' мм короче минимального ' + F(Lmin, dec(Lmin)) + ' мм: NA (99 %) на выходе ' + F(sim.NA99, 3) + ' вместо ' + F(sim.ref.NA99, 3) + (hasCore && sim.ref.Tc - sim.Tc > 0.005 ? ', в сердцевине ' + P(sim.Tc) + ' вместо ' + P(sim.ref.Tc) : '') + (sim.ref.Td - sim.Td > 0.005 ? ', до приёмника доходит ' + P(sim.Td) + ' вместо ' + P(sim.ref.Td) : '') + '.' + (rig === 'static' ? ' Как это исправить — в программе вытяжки ниже.' : '')));
+    else ms.push(li('', 'Конус ' + F(Lt, dec(Lt)) + ' мм работает: NA (99 %) превышает предел яркости на ' + F(Math.max(0, (sim.NA99 / sim.ref.NA99 - 1) * 100), 1) + ' % при допуске ' + F(tol * 100, 0) + ' %, до приёмника доходит ' + P(sim.Td) + '.'));
   } else ms.push(li('warn', 'До ' + F(fm.scan[fm.scan.length - 1].Lt, 0) + ' мм критерий не выполнился; длина взята по аналитической оценке.'));
   if (dir === 'up') ms.push(li('', 'Свет вводится в тонкий торец Ø' + F(d * 1000, 0) + ' мкм; NA уменьшается в ' + F(R, 2) + ' раза.'));
 
@@ -1478,9 +1668,9 @@ function run() {
   }
   // length chart
   setFig('svgL', { scan: fm.scan, ref: fm.scan[0].ref, tol, Lmin, Lt });
-  $('lenTxt').innerHTML = 'Для этих параметров угол лучей в толстой части θ = ' + F(th * 1000, 0) + ' мрад. Трассировка даёт минимальный переход <b>' + (isFinite(Lmin) ? F(Lmin, dec(Lmin)) + ' мм' : '—') + '</b>; аналитическая оценка для прямого конуса по самому крайнему лучу — ' + F(an.L, dec(an.L)) + ' мм (угол Ω ≤ ' + F(an.Omega * 1000, 1) + ' мрад). Длиннее — безопаснее, но растёт время вытяжки.';
+  $('lenTxt').innerHTML = 'Для этих параметров угол лучей в толстой части θ = ' + F(th * 1000, 0) + ' мрад. Трассировка даёт минимальную длину конуса <b>' + (isFinite(Lmin) ? F(Lmin, dec(Lmin)) + ' мм' : '—') + '</b>; аналитическая оценка для прямого конуса по самому крайнему лучу — ' + F(an.L, dec(an.L)) + ' мм (угол Ω ≤ ' + F(an.Omega * 1000, 1) + ' мрад). Длиннее — безопаснее, но растёт время вытяжки.';
   const shapeName = { '-0.5': 'линейный', '0': 'экспонента', '-1': 'плавный' }[String(alpha)] || 'α = ' + F(alpha, 2);
-  $('shapeHint').textContent = rig === 'static' ? 'Неподвижный нагрев даёт только экспоненту: переход = w·ln(D/d) = ' + F(Lt, 2) + ' мм, перетяжка = w.' : 'Профиль: ' + shapeName + '. Чем меньше α, тем плавнее вход в толстой части.';
+  $('shapeHint').textContent = rig === 'static' ? 'Неподвижный нагрев даёт только экспоненту: длина конуса = w·ln(D/d) = ' + F(Lt, 2) + ' мм, перетяжка = w.' : 'Профиль: ' + shapeName + '. Чем меньше α, тем плавнее вход в толстой части.';
 
   pull({ D, d, R, Lt, Lw: LwE, alpha, w, ve, vs, vf, rig, scan: rv('scan'), Lmin });
 }
@@ -1493,7 +1683,7 @@ function pull(p) {
     if (!(p.ve > 0) || !(p.vs > 0)) { $('pmsgs').innerHTML = li('bad', 'Укажите скорости растяжения и сканирования больше нуля.'); return; }
     if (p.Lw < p.w) ms.push(li('bad', 'Длина перетяжки ' + F(p.Lw, 1) + ' мм меньше ширины зоны нагрева ' + F(p.w, 1) + ' мм: в конце зона нагрева не может быть короче нагревателя. Увеличьте перетяжку.'));
     const bp = TP.brushProgram({ D: p.D, d: p.d, Lt: p.Lt, Lw: Math.max(p.Lw, 1e-3), alpha: p.alpha });
-    if (bp.Lmin < p.w - 1e-6 && p.Lw >= p.w) ms.push(li('bad', 'При такой форме зона нагрева по ходу вытяжки должна сжаться до ' + F(bp.Lmin, 2) + ' мм, это меньше нагревателя. Увеличьте длину перетяжки или перехода, либо возьмите профиль с меньшим α.'));
+    if (bp.Lmin < p.w - 1e-6 && p.Lw >= p.w) ms.push(li('bad', 'При такой форме зона нагрева по ходу вытяжки должна сжаться до ' + F(bp.Lmin, 2) + ' мм, это меньше нагревателя. Увеличьте длину перетяжки или конуса, либо возьмите профиль с меньшим α.'));
     if (ms.length) { $('pmsgs').innerHTML = ms.join(''); clearPull(); return; }
     const ps = TP.brushPasses(bp, { wh: p.w, ve: p.ve, vs: p.vs });
     const T = ps.length ? ps[ps.length - 1].t1 : 0;
@@ -1528,9 +1718,9 @@ function pull(p) {
     const x = 2 * p.w * Math.log(p.R), T = x / p.ve;
     $('pT').textContent = fmtT(T); $('pTs').textContent = 'при растяжении ' + F(p.ve, 3) + ' мм/с';
     $('pXl').textContent = 'Удлинение'; $('pX').textContent = F(x, 2) + ' мм'; $('pXs').textContent = 'каждая каретка наружу на ' + F(x / 2, 2) + ' мм';
-    $('pNl').textContent = 'Переход'; $('pN').textContent = F(p.Lt, 2) + ' мм'; $('pNs').textContent = 'экспонента, перетяжка ' + F(p.w, 2) + ' мм';
+    $('pNl').textContent = 'Конус'; $('pN').textContent = F(p.Lt, 2) + ' мм'; $('pNs').textContent = 'экспонента, перетяжка ' + F(p.w, 2) + ' мм';
     $('speeds').innerHTML = 'Каретки расходятся с постоянной скоростью: левая <b>−' + F(p.ve / 2, 3) + '</b>, правая <b>+' + F(p.ve / 2, 3) + '</b>. Нагрев неподвижен, ширина зоны ' + F(p.w, 2) + ' мм.';
-    if (isFinite(p.Lmin) && p.Lt < p.Lmin) ms.push(li('bad', 'Переход получается короче нужного. Нужна зона нагрева w ≥ ' + F(p.Lmin / Math.log(p.R), 2) + ' мм либо схема со сканированием.'));
+    if (isFinite(p.Lmin) && p.Lt < p.Lmin) ms.push(li('bad', 'Конус получается короче нужного. Нужна зона нагрева w ≥ ' + F(p.Lmin / Math.log(p.R), 2) + ' мм либо схема со сканированием.'));
     const N = 40, t = [], y1 = [], y2 = [];
     for (let i = 0; i <= N; i++) { const ti = T * i / N; t.push(ti); y1.push(p.ve * ti); y2.push(p.D * 1000 * Math.exp(-p.ve * ti / (2 * p.w))); }
     st = { t, y1, y2, l1: 'Удлинение, мм', l2: 'Диаметр перетяжки, мкм', d1: 1 };
@@ -1546,7 +1736,7 @@ function pull(p) {
     $('pXl').textContent = 'Подано волокна'; $('pX').textContent = F(dp.fed, 2) + ' мм'; $('pXs').textContent = 'вытянуто ' + F(dp.drawn, 2) + ' мм';
     $('pNl').textContent = 'Макс. протяжка'; $('pN').textContent = F(dp.vmax, 3); $('pNs').textContent = 'мм/с, отношение (D/d)² = ' + F(p.R * p.R, 2);
     $('speeds').innerHTML = 'Каретки едут в одну сторону через неподвижный нагрев. Подающая — <b>' + F(p.vf, 3) + '</b> постоянно, тянущая — от <b>' + F(p.vf, 3) + '</b> до <b>' + F(dp.vmax, 3) + '</b> по таблице.';
-    if (p.w > p.Lt / 3) ms.push(li('warn', 'Зона нагрева ' + F(p.w, 1) + ' мм сравнима с переходом ' + F(p.Lt, 1) + ' мм: реальный профиль сгладится и станет длиннее расчётного.'));
+    if (p.w > p.Lt / 3) ms.push(li('warn', 'Зона нагрева ' + F(p.w, 1) + ' мм сравнима с длиной конуса ' + F(p.Lt, 1) + ' мм: реальный профиль сгладится и станет длиннее расчётного.'));
     const rr = dp.rows;
     st = { t: rr.map(r => r.t), y1: rr.map(r => r.vd), y2: rr.map(r => r.d * 1000), l1: 'Скорость тянущей каретки, мм/с', l2: 'Диаметр на выходе из зоны, мкм', d1: 2 };
     const step = Math.max(1, Math.floor(rr.length / 30));
@@ -1625,6 +1815,7 @@ $('rcna').addEventListener('input', () => {
 });
 $('rxc').addEventListener('change', () => { const v = $('rxp').value; if (v && v !== 'same' && v.split('|')[3] !== $('rxc').value) $('rxp').value = ''; });
 ['D', 'dc', 'd'].forEach(i => $(i).addEventListener('input', syncWaist));
+['Lt', 'Lw', 'w'].forEach(i => $(i).addEventListener('input', updGeo));
 $('dcw').addEventListener('input', () => {
   const D = num('D'), dc = num('dc'), w = num('dcw');
   if (D > 0 && dc > 0 && w > 0) $('d').value = trim(w * D / dc);
@@ -1634,7 +1825,8 @@ $('reset').addEventListener('click', () => { apply(DEFAULTS); syncMed(); syncRxc
 for (const f of [$('f'), $('f2')]) { f.addEventListener('input', schedule); f.addEventListener('change', schedule); }
 
 sync();
-run();
+$('go').addEventListener('click', () => { clearTimeout(timer); sync(); run(true); });
+run(true);
 }
 </script>
 <script>
