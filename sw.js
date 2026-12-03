@@ -1,5 +1,5 @@
 // Офлайн-кэш калькулятора тейперов. При обновлении программы поменяйте VERSION.
-const VERSION = 'taper-2026-12-02-8';
+const VERSION = 'taper-2026-12-02-9';
 const FONTS = VERSION + '-fonts';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
